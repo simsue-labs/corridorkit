@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "corridorkit"
+version = "0.1.0"
+description = "Bootstrap, price and settle Stellar remittance corridors on testnet"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Simsue Labs" }]
+keywords = ["stellar", "soroban", "remittances", "path-payment", "claimable-balance", "reflector"]
+dependencies = ["stellar-sdk>=17.0,<18"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+corridorkit = "corridorkit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/simsue-labs/corridorkit"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/corridorkit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["testnet: hits Stellar testnet (set CORRIDORKIT_TESTNET=1 to run)"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

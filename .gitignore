@@ -1,0 +1,14 @@
+# corridor state and receipts hold testnet secret keys
+.corridorkit/
+*.secret
+.env*
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+.venv/
+video/build/
+video/audio/

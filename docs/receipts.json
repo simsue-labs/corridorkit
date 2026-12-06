@@ -1,0 +1,409 @@
+{
+  "generated_at": "2026-12-06T13:08:32Z",
+  "network": "testnet",
+  "corridor": "XLM \u2192 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+  "asset": {
+    "code": "tBRL",
+    "issuer": "GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+    "peg": "BRL",
+    "feed": "fx",
+    "is_native": false
+  },
+  "accounts": {
+    "issuer": {
+      "public_key": "GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC"
+    },
+    "maker": {
+      "public_key": "GDEC37LJ5TAG4UFWFPOXGJAICNOFVL3ZTOBWWDPJ5VOFJNHWM3SCD4EF"
+    },
+    "sender": {
+      "public_key": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63"
+    },
+    "recipient": {
+      "public_key": "GB3VMTPRYRQCSGOFGLGL3WBJTC7WVK2WRMO6NBIFXJCZCBDBSERHMZYT"
+    }
+  },
+  "market": {
+    "liquidity": "250000",
+    "price_xlm_per_asset": "1.499278619281649249830867631",
+    "spread_bps": 150,
+    "offer_tx": "5ec666ff635411dd704180b17418441ab8ab837a4b15cc110cda3700ae58d163",
+    "path_rate": "0.66698743",
+    "oracle": {
+      "fixture": {
+        "symbol": "BRL",
+        "value": "0.17534545268713",
+        "timestamp": 1796562300,
+        "age_seconds": 107,
+        "decimals": 14,
+        "feed": "fx",
+        "base": "USD"
+      },
+      "xlm": {
+        "symbol": "XLM",
+        "value": "0.11870751185841",
+        "timestamp": 1796562300,
+        "age_seconds": 107,
+        "decimals": 14,
+        "feed": "cex",
+        "base": "USD"
+      }
+    }
+  },
+  "quote": {
+    "source": "XLM",
+    "destination": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+    "send_amount": "50",
+    "dest_amount": "33.3493717",
+    "dest_min": "33.1826248",
+    "rate": "0.666987434",
+    "mid_rate": "0.6769922461018739050957499804",
+    "cost_bps": 150,
+    "send_usd": "5.935376",
+    "dest_usd": "5.847661",
+    "network_fee_xlm": "0.00001",
+    "path": [],
+    "oracle": {
+      "XLM": {
+        "symbol": "XLM",
+        "value": "0.11870751185841",
+        "timestamp": 1796562300,
+        "age_seconds": 108,
+        "decimals": 14,
+        "feed": "cex",
+        "base": "USD"
+      },
+      "BRL": {
+        "symbol": "BRL",
+        "value": "0.17534545268713",
+        "timestamp": 1796562300,
+        "age_seconds": 108,
+        "decimals": 14,
+        "feed": "fx",
+        "base": "USD"
+      }
+    },
+    "note": null
+  },
+  "payment": {
+    "quote": {
+      "source": "XLM",
+      "destination": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+      "send_amount": "50",
+      "dest_amount": "33.3493717",
+      "dest_min": "33.1826248",
+      "rate": "0.666987434",
+      "mid_rate": "0.6769922461018739050957499804",
+      "cost_bps": 150,
+      "send_usd": "5.935376",
+      "dest_usd": "5.847661",
+      "network_fee_xlm": "0.00001",
+      "path": [],
+      "oracle": {
+        "XLM": {
+          "symbol": "XLM",
+          "value": "0.11870751185841",
+          "timestamp": 1796562300,
+          "age_seconds": 110,
+          "decimals": 14,
+          "feed": "cex",
+          "base": "USD"
+        },
+        "BRL": {
+          "symbol": "BRL",
+          "value": "0.17534545268713",
+          "timestamp": 1796562300,
+          "age_seconds": 110,
+          "decimals": 14,
+          "feed": "fx",
+          "base": "USD"
+        }
+      },
+      "note": null
+    },
+    "tx_hash": "7897d78ff6190ec0324e25c2b4cb215ad13488509fe55cb4662e156848c4570e",
+    "ledger": 6107753,
+    "explorer": "https://stellar.expert/explorer/testnet/tx/7897d78ff6190ec0324e25c2b4cb215ad13488509fe55cb4662e156848c4570e",
+    "recipient_balance": "33.3493717"
+  },
+  "escrows": [
+    {
+      "balance_id": "00000000293866c321ec2d68024c293b1347fe9c36e17bd29cae5f4125c6c2753f484fd6",
+      "asset": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+      "amount": "100",
+      "claimant": "GB3VMTPRYRQCSGOFGLGL3WBJTC7WVK2WRMO6NBIFXJCZCBDBSERHMZYT",
+      "refund_to": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+      "release_at": null,
+      "refund_at": 1796564219,
+      "tx_hash": "5d727fdb4b68148eb7413da9e7f4afb061c54c6b75366dccde262eb745730978"
+    },
+    {
+      "balance_id": "00000000f31fd77c7dafa6ec79de28728b5d1c3cd3019c6ac0247a298adf600423db530e",
+      "asset": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+      "amount": "60",
+      "claimant": "GB3VMTPRYRQCSGOFGLGL3WBJTC7WVK2WRMO6NBIFXJCZCBDBSERHMZYT",
+      "refund_to": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+      "release_at": null,
+      "refund_at": 1796562494,
+      "tx_hash": "57b7f22b51007d76199442cb3269a65d37e329cb4c6da7dae0d3f8339c1aae52"
+    }
+  ],
+  "doctor": {
+    "corridor": "XLM \u2192 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+    "network": "testnet",
+    "ok": true,
+    "checks": [
+      {
+        "name": "oracle_rpc",
+        "ok": true,
+        "detail": "reachable"
+      },
+      {
+        "name": "path_routes",
+        "ok": true,
+        "detail": "50 XLM \u2192 33.3493717 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC at 0.666987"
+      },
+      {
+        "name": "pricing_within_tolerance",
+        "ok": true,
+        "detail": "150 bps vs oracle mid (limit 400)"
+      },
+      {
+        "name": "oracle_fresh_XLM",
+        "ok": true,
+        "detail": "211s old (cex feed)"
+      },
+      {
+        "name": "oracle_fresh_BRL",
+        "ok": true,
+        "detail": "211s old (fx feed)"
+      },
+      {
+        "name": "market_depth",
+        "ok": true,
+        "detail": "1 offer(s), 249806.6506283 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC resting"
+      },
+      {
+        "name": "recipient_holds_token",
+        "ok": true,
+        "detail": "133.3493717 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC (a received value, not a seeded one)"
+      },
+      {
+        "name": "sender_funded",
+        "ok": true,
+        "detail": "9710.12 XLM left"
+      }
+    ],
+    "quote": {
+      "source": "XLM",
+      "destination": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+      "send_amount": "50",
+      "dest_amount": "33.3493717",
+      "dest_min": "33.1826248",
+      "rate": "0.666987434",
+      "mid_rate": "0.6769922461018739050957499804",
+      "cost_bps": 150,
+      "send_usd": "5.935376",
+      "dest_usd": "5.847661",
+      "network_fee_xlm": "0.00001",
+      "path": [],
+      "oracle": {
+        "XLM": {
+          "symbol": "XLM",
+          "value": "0.11870751185841",
+          "timestamp": 1796562300,
+          "age_seconds": 211,
+          "decimals": 14,
+          "feed": "cex",
+          "base": "USD"
+        },
+        "BRL": {
+          "symbol": "BRL",
+          "value": "0.17534545268713",
+          "timestamp": 1796562300,
+          "age_seconds": 211,
+          "decimals": 14,
+          "feed": "fx",
+          "base": "USD"
+        }
+      },
+      "note": null
+    }
+  },
+  "receipts": [
+    {
+      "kind": "bootstrap_trustline",
+      "tx_hash": "e5aae31b2cfa841100facad30086b44383f3c020044362fccfed71d4a499e955",
+      "network": "testnet",
+      "at": "2026-12-06T13:06:47Z",
+      "ledger": null,
+      "summary": "trustline opened",
+      "detail": {},
+      "explorer": "https://stellar.expert/explorer/testnet/tx/e5aae31b2cfa841100facad30086b44383f3c020044362fccfed71d4a499e955"
+    },
+    {
+      "kind": "bootstrap_trustline",
+      "tx_hash": "dcf2dd2c64b06ad31947fbfb60305ababc69c9ed1fd1043d92e08d1f42d9323f",
+      "network": "testnet",
+      "at": "2026-12-06T13:06:47Z",
+      "ledger": null,
+      "summary": "trustline opened",
+      "detail": {},
+      "explorer": "https://stellar.expert/explorer/testnet/tx/dcf2dd2c64b06ad31947fbfb60305ababc69c9ed1fd1043d92e08d1f42d9323f"
+    },
+    {
+      "kind": "bootstrap_trustline",
+      "tx_hash": "1a6fdd495360a0f01cff976d6ddad587272f1d54ce1f8a2922d1d9055b878741",
+      "network": "testnet",
+      "at": "2026-12-06T13:06:47Z",
+      "ledger": null,
+      "summary": "trustline opened",
+      "detail": {},
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1a6fdd495360a0f01cff976d6ddad587272f1d54ce1f8a2922d1d9055b878741"
+    },
+    {
+      "kind": "issue",
+      "tx_hash": "4cab6aa9961773c5f21a3f0fbbe5f4dd6cbc4eff6feaa86c572ab8cf84715716",
+      "network": "testnet",
+      "at": "2026-12-06T13:06:47Z",
+      "ledger": 6107750,
+      "summary": "issued 250000 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC to the maker",
+      "detail": {
+        "destination": "GDEC37LJ5TAG4UFWFPOXGJAICNOFVL3ZTOBWWDPJ5VOFJNHWM3SCD4EF",
+        "amount": "250000"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4cab6aa9961773c5f21a3f0fbbe5f4dd6cbc4eff6feaa86c572ab8cf84715716"
+    },
+    {
+      "kind": "maker_offer",
+      "tx_hash": "5ec666ff635411dd704180b17418441ab8ab837a4b15cc110cda3700ae58d163",
+      "network": "testnet",
+      "at": "2026-12-06T13:06:47Z",
+      "ledger": 6107751,
+      "summary": "250000 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC quoted at 1.499279 XLM (150 bps off the oracle mid)",
+      "detail": {
+        "price_xlm_per_asset": "1.499278619281649249830867631",
+        "spread_bps": 150,
+        "oracle_fixture_usd": "0.17534545268713",
+        "oracle_xlm_usd": "0.11870751185841"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5ec666ff635411dd704180b17418441ab8ab837a4b15cc110cda3700ae58d163"
+    },
+    {
+      "kind": "path_payment",
+      "tx_hash": "7897d78ff6190ec0324e25c2b4cb215ad13488509fe55cb4662e156848c4570e",
+      "network": "testnet",
+      "at": "2026-12-06T13:06:54Z",
+      "ledger": 6107753,
+      "summary": "sent 50 XLM \u2192 GB3VMTPR\u2026 (min 33.1826248 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC)",
+      "detail": {
+        "from": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+        "to": "GB3VMTPRYRQCSGOFGLGL3WBJTC7WVK2WRMO6NBIFXJCZCBDBSERHMZYT",
+        "send_asset": "XLM",
+        "send_amount": "50",
+        "dest_asset": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+        "dest_min": "33.1826248",
+        "path": [],
+        "memo": "payroll-042"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7897d78ff6190ec0324e25c2b4cb215ad13488509fe55cb4662e156848c4570e"
+    },
+    {
+      "kind": "path_payment_receive",
+      "tx_hash": "34402ad7046dfc769d43d13fe788c2055ecdc740e3faf8ac3f12e8c8ba4fa404",
+      "network": "testnet",
+      "at": "2026-12-06T13:06:59Z",
+      "ledger": 6107754,
+      "summary": "bought exactly 100.0000000 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC with at most 152.9264192 XLM",
+      "detail": {
+        "from": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+        "to": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+        "send_max": "152.9264192",
+        "dest_amount": "100.0000000",
+        "memo": "acquire"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/34402ad7046dfc769d43d13fe788c2055ecdc740e3faf8ac3f12e8c8ba4fa404"
+    },
+    {
+      "kind": "escrow_create",
+      "tx_hash": "5d727fdb4b68148eb7413da9e7f4afb061c54c6b75366dccde262eb745730978",
+      "network": "testnet",
+      "at": "2026-12-06T13:07:04Z",
+      "ledger": 6107755,
+      "summary": "locked 100 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC for GB3VMTPR\u2026",
+      "detail": {
+        "balance_id": "00000000293866c321ec2d68024c293b1347fe9c36e17bd29cae5f4125c6c2753f484fd6",
+        "asset": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+        "amount": "100",
+        "claimant": "GB3VMTPRYRQCSGOFGLGL3WBJTC7WVK2WRMO6NBIFXJCZCBDBSERHMZYT",
+        "refund_to": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+        "release_at": null,
+        "refund_at": 1796564219,
+        "tx_hash": "5d727fdb4b68148eb7413da9e7f4afb061c54c6b75366dccde262eb745730978"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5d727fdb4b68148eb7413da9e7f4afb061c54c6b75366dccde262eb745730978"
+    },
+    {
+      "kind": "escrow_claim",
+      "tx_hash": "cec248706e91d43becfeabf8fdd169370efa3f1a925f3b2c5473c7997248ec35",
+      "network": "testnet",
+      "at": "2026-12-06T13:07:10Z",
+      "ledger": 6107756,
+      "summary": "claimed 000000002938\u2026",
+      "detail": {
+        "balance_id": "00000000293866c321ec2d68024c293b1347fe9c36e17bd29cae5f4125c6c2753f484fd6",
+        "claimant": "GB3VMTPRYRQCSGOFGLGL3WBJTC7WVK2WRMO6NBIFXJCZCBDBSERHMZYT"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/cec248706e91d43becfeabf8fdd169370efa3f1a925f3b2c5473c7997248ec35"
+    },
+    {
+      "kind": "path_payment_receive",
+      "tx_hash": "9e97de80a350e0696106e4da095602b96f149cf6f01f4dd7928523baa6fc9dcf",
+      "network": "testnet",
+      "at": "2026-12-06T13:07:14Z",
+      "ledger": 6107757,
+      "summary": "bought exactly 60.0000000 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC with at most 91.7558515 XLM",
+      "detail": {
+        "from": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+        "to": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+        "send_max": "91.7558515",
+        "dest_amount": "60.0000000",
+        "memo": "acquire"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/9e97de80a350e0696106e4da095602b96f149cf6f01f4dd7928523baa6fc9dcf"
+    },
+    {
+      "kind": "escrow_create",
+      "tx_hash": "57b7f22b51007d76199442cb3269a65d37e329cb4c6da7dae0d3f8339c1aae52",
+      "network": "testnet",
+      "at": "2026-12-06T13:07:20Z",
+      "ledger": 6107758,
+      "summary": "locked 60 tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC for GB3VMTPR\u2026",
+      "detail": {
+        "balance_id": "00000000f31fd77c7dafa6ec79de28728b5d1c3cd3019c6ac0247a298adf600423db530e",
+        "asset": "tBRL:GB2NIDE5KVIKN53FPDNW225R3XITL6XG2UMYISPN6ZXMODUMMFNSDLCC",
+        "amount": "60",
+        "claimant": "GB3VMTPRYRQCSGOFGLGL3WBJTC7WVK2WRMO6NBIFXJCZCBDBSERHMZYT",
+        "refund_to": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63",
+        "release_at": null,
+        "refund_at": 1796562494,
+        "tx_hash": "57b7f22b51007d76199442cb3269a65d37e329cb4c6da7dae0d3f8339c1aae52"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/57b7f22b51007d76199442cb3269a65d37e329cb4c6da7dae0d3f8339c1aae52"
+    },
+    {
+      "kind": "escrow_reclaim",
+      "tx_hash": "846069044752afbc74975c6885cfaec5378c6aa3a8afaf44f155336ac60a7731",
+      "network": "testnet",
+      "at": "2026-12-06T13:08:29Z",
+      "ledger": 6107772,
+      "summary": "reclaimed 00000000f31f\u2026",
+      "detail": {
+        "balance_id": "00000000f31fd77c7dafa6ec79de28728b5d1c3cd3019c6ac0247a298adf600423db530e",
+        "sender": "GCHYVTYNC4OB6C5DBZP3AR2W24EBKKVFTWU74PW2SRXLNBPNF6BJQV63"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/846069044752afbc74975c6885cfaec5378c6aa3a8afaf44f155336ac60a7731"
+    }
+  ],
+  "explorer": "https://stellar.expert/explorer/testnet"
+}

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CorridorKit — Stellar remittance corridors, from zero to settled</title>
+<meta name="description" content="A Python toolkit and CLI that bootstraps a Stellar testnet remittance corridor, prices it against the Reflector oracle, and settles it with time-bound escrow." />
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0d1524;
+    --panel-2: #111c2f;
+    --line: #1e2c44;
+    --ink: #e8eef8;
+    --muted: #8ea0bb;
+    --teal: #5eead4;
+    --amber: #f5b95b;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 500px at 80% -10%, rgba(94, 234, 212, .08), transparent 60%),
+      radial-gradient(700px 400px at 0% 10%, rgba(245, 185, 91, .05), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.site {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 0; border-bottom: 1px solid var(--line);
+  }
+  .brand { font-family: var(--mono); font-size: 15px; letter-spacing: .04em; color: var(--ink); }
+  .brand b { color: var(--teal); font-weight: 600; }
+  nav.site a { color: var(--muted); margin-left: 22px; font-size: 14px; }
+  nav.site a:hover { color: var(--ink); }
+  .hero { padding: 84px 0 56px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 20px;
+  }
+  h1 {
+    font-size: clamp(36px, 6vw, 64px); line-height: 1.04; letter-spacing: -0.02em;
+    margin: 0 0 22px; font-weight: 600; max-width: 18ch;
+  }
+  h1 em { font-style: normal; color: var(--teal); }
+  .lede { font-size: 19px; color: var(--muted); max-width: 62ch; margin: 0 0 32px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 11px 18px; border-radius: 8px; font-size: 14px;
+    border: 1px solid var(--line); color: var(--ink); background: var(--panel);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--teal); color: var(--teal); }
+  .btn.primary { background: var(--teal); color: #04201c; border-color: var(--teal); font-weight: 600; }
+  .btn.primary:hover { background: #7ff0dd; color: #04201c; }
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 13px; font-family: var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 0 0 28px; font-weight: 500; }
+  h3 { font-size: 20px; margin: 0 0 8px; font-weight: 600; letter-spacing: -0.01em; }
+  p { color: var(--muted); margin: 0 0 14px; }
+  .term {
+    background: #050a12; border: 1px solid var(--line); border-radius: 12px;
+    font-family: var(--mono); font-size: 13.5px; padding: 22px 24px; overflow-x: auto;
+    line-height: 1.75; white-space: pre; color: #cdd9ea;
+  }
+  .term .p { color: var(--teal); }
+  .term .c { color: #64789a; }
+  .term .n { color: var(--amber); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .stat { background: var(--panel); padding: 22px 24px; }
+  .stat .v { font-family: var(--mono); font-size: 26px; color: var(--ink); letter-spacing: -0.02em; }
+  .stat .v small { font-size: 13px; color: var(--muted); letter-spacing: 0; }
+  .stat .k { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .grid-2 { display: grid; grid-template-columns: 1.15fr .85fr; gap: 28px; }
+  @media (max-width: 860px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .hero { padding-top: 56px; }
+  }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .card h3 { font-size: 15px; font-family: var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; margin-bottom: 18px; }
+  .rows { font-family: var(--mono); font-size: 13.5px; }
+  .row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px dashed #1a2739; }
+  .row:last-child { border-bottom: 0; }
+  .row .k { color: var(--muted); }
+  .row .v { color: var(--ink); text-align: right; }
+  .row .v.amber { color: var(--amber); }
+  .row .v.teal { color: var(--teal); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; padding: 0 12px 10px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 12px 12px 12px 0; border-bottom: 1px solid #131f31; vertical-align: top; }
+  td.m { font-family: var(--mono); font-size: 12.5px; color: #b8c7dd; }
+  td.m a { color: var(--teal); }
+  .kind { display: inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--teal); background: rgba(94, 234, 212, .09); border: 1px solid rgba(94, 234, 212, .22); border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
+  .kind.refund { color: var(--amber); background: rgba(245, 185, 91, .08); border-color: rgba(245, 185, 91, .25); }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; }
+  .step { border-top: 2px solid var(--teal); padding-top: 16px; }
+  .step .num { font-family: var(--mono); font-size: 12px; color: var(--teal); letter-spacing: .12em; }
+  .step h3 { font-size: 16px; margin: 8px 0 6px; }
+  .step p { font-size: 14px; margin: 0; }
+  .quote-widget { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  .quote-widget input {
+    background: #050a12; border: 1px solid var(--line); color: var(--ink); border-radius: 8px;
+    padding: 10px 12px; font-family: var(--mono); font-size: 14px; width: 110px;
+  }
+  .quote-widget button {
+    background: var(--panel-2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 16px; font-size: 14px; cursor: pointer;
+  }
+  .quote-widget button:hover { border-color: var(--teal); color: var(--teal); }
+  .live-out { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 20px; }
+  video { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #000; display: block; }
+  .cli td:first-child { font-family: var(--mono); font-size: 12.5px; color: var(--teal); white-space: nowrap; }
+  footer { padding: 40px 0 70px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .note { font-size: 13px; color: #6f83a2; border-left: 2px solid var(--line); padding-left: 14px; }
+  code { font-family: var(--mono); font-size: .92em; color: #cfe0f5; background: rgba(255,255,255,.04); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="site">
+    <div class="brand"><b>corridor</b>kit</div>
+    <nav class="site">
+      <a href="#proof">Receipts</a>
+      <a href="#how">How it works</a>
+      <a href="#cost">Cost</a>
+      <a href="#video">Video</a>
+      <a href="https://github.com/simsue-labs/corridorkit">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero" style="border-top:0">
+    <div class="eyebrow">Stellar testnet · Open / Builder Tools</div>
+    <h1>A remittance corridor, from zero to <em>settled</em>, in one command.</h1>
+    <p class="lede">
+      CorridorKit does the week of setup every Stellar payments builder repeats — four funded
+      accounts, an issued fiat token, trustlines, a DEX maker, routing path payments, time-bound
+      escrow — and prices the result against the Reflector SEP-40 oracle, so the corridor reports
+      what it costs in basis points instead of hoping the rate was fine.
+    </p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/simsue-labs/corridorkit">Read the code</a>
+      <a class="btn" href="#video">Watch the run</a>
+      <a class="btn" href="#proof">See 12 on-chain receipts</a>
+    </div>
+  </section>
+
+  <section>
+    <div class="term"><span class="c">$ corridorkit bootstrap --peg BRL</span>
+① funding four accounts from Friendbot…        <span class="c">issuer · maker · sender · recipient</span>
+② opening trustlines for tBRL…                 <span class="c">3 transactions</span>
+③ issuing 250000 tBRL to the maker…
+④ pricing the maker quote from the Reflector oracle…   <span class="c">BRL $0.17534 · XLM $0.11871</span>
+⑤ placing maker offer: 250000 tBRL at <span class="n">1.499279</span> XLM…   <span class="c">1.5% margin</span>
+⑥ waiting until the corridor routes…            <span class="c">ok</span>
+
+<span class="c">$ corridorkit quote 50</span>
+send      <span class="n">50</span> XLM ($5.935376)
+receive   <span class="n">33.3493717</span> tBRL   min 33.1826248
+rate      0.666987434
+mid rate  0.676992246          <span class="c">← Reflector, both ends in USD</span>
+cost      <span class="n">150 bps</span> vs oracle mid
+net fee   0.00001 XLM
+
+<span class="c">$ corridorkit doctor</span>
+  [ok  ] path_routes                50 XLM → 33.3493717 tBRL at 0.666987
+  [ok  ] pricing_within_tolerance   150 bps vs oracle mid (limit 400)
+  [ok  ] oracle_fresh_XLM           211s old (cex feed)
+  [ok  ] oracle_fresh_BRL           211s old (fx feed)
+  result    <span class="p">healthy</span></div>
+  </section>
+
+  <section>
+    <div class="stats">
+      <div class="stat"><div class="v">150 <small>bps</small></div><div class="k">all-in cost vs Reflector mid</div></div>
+      <div class="stat"><div class="v">12</div><div class="k">receipted testnet transactions in one run</div></div>
+      <div class="stat"><div class="v">≈20 <small>s</small></div><div class="k">bootstrap to a routing corridor</div></div>
+      <div class="stat"><div class="v">0.00001 <small>XLM</small></div><div class="k">network fee per step</div></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="num">01</div>
+        <h3>Bootstrap</h3>
+        <p>Friendbot funds issuer, maker, sender and recipient. The issuer mints tBRL, trustlines open on both sides, and the maker publishes an offer at the oracle mid plus the corridor margin.</p>
+      </div>
+      <div class="step">
+        <div class="num">02</div>
+        <h3>Quote</h3>
+        <p>Horizon path finding returns the route; Reflector prices both ends in USD. The difference between the executed rate and the mid rate is the corridor’s cost, in bps.</p>
+      </div>
+      <div class="step">
+        <div class="num">03</div>
+        <h3>Send</h3>
+        <p><code>path_payment_strict_send</code> with the quoted destination minimum: if the book moved, the payment fails instead of quietly paying the recipient less.</p>
+      </div>
+      <div class="step">
+        <div class="num">04</div>
+        <h3>Escrow</h3>
+        <p>Claimable balances carry ledger-time predicates. The recipient claims now, or only after payday; the sender reclaims after the refund window — enforced by stellar-core, not by us.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="cost">
+    <h2>What the corridor costs</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Quote · 50 XLM → tBRL</h3>
+        <div class="rows" id="quote-rows">
+          <div class="row"><span class="k">send</span><span class="v">50 XLM · $5.935376</span></div>
+          <div class="row"><span class="k">receive</span><span class="v">33.3493717 tBRL · $5.847661</span></div>
+          <div class="row"><span class="k">executed rate</span><span class="v">0.666987434 tBRL / XLM</span></div>
+          <div class="row"><span class="k">Reflector mid</span><span class="v">0.676992246 tBRL / XLM</span></div>
+          <div class="row"><span class="k">corridor cost</span><span class="v amber">150 bps</span></div>
+          <div class="row"><span class="k">oracle inputs</span><span class="v">BRL $0.175345 (fx) · XLM $0.118708 (cex)</span></div>
+          <div class="row"><span class="k">network fee</span><span class="v">0.00001 XLM</span></div>
+        </div>
+        <div class="quote-widget">
+          <input id="amt" value="50" inputmode="decimal" aria-label="amount of XLM" />
+          <button id="go">Quote live on testnet</button>
+        </div>
+        <div class="live-out" id="live">Reads the demo maker’s offer on the Stellar testnet DEX through Horizon.</div>
+      </div>
+      <div class="card">
+        <h3>Why bps, not “the rate”</h3>
+        <p>An anchor’s FX margin, the DEX spread and the network fee all hide inside one number: what the recipient gets. Converting both ends with the same oracle makes the corridor comparable to any other corridor — and to the mid-market rate a customer can look up.</p>
+        <p class="note">A corridor that routes but costs 400 bps is not a product. CorridorKit reports that number on every quote so the answer arrives before the launch, not after.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="proof">
+    <h2>Receipts from the recorded run</h2>
+    <p>Every state-changing step is appended to a JSONL receipt log with its transaction hash, ledger and explorer link. These are from one real run on Stellar testnet on <span id="gen">2026-12-06</span>.</p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Step</th><th>What happened</th><th>Transaction</th></tr></thead>
+        <tbody id="receipts">
+          <tr><td colspan="3" class="m">loading receipts.json…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:20px">Refund step is included on purpose: the escrow was created with a 60-second refund window, no one claimed, and the sender reclaimed it after the predicate opened. The network refused an early reclaim in the integration test.</p>
+  </section>
+
+  <section id="video">
+    <h2>The run, in 100 seconds</h2>
+    <video id="vid" controls preload="metadata" poster="poster.png">
+      <source src="demo.mp4" type="video/mp4" />
+      Your browser does not support video playback.
+    </video>
+    <p class="note" style="margin-top:14px">Narration over the real terminal output and the receipts above. No mock data: every hash in this page is on the Stellar testnet ledger.</p>
+  </section>
+
+  <section>
+    <h2>CLI</h2>
+    <div style="overflow-x:auto">
+      <table class="cli">
+        <tbody>
+          <tr><td>corridorkit bootstrap --peg BRL</td><td>fund four accounts, mint the token, publish the maker offer</td></tr>
+          <tr><td>corridorkit quote 50</td><td>destination amount, USD basis, cost in bps</td></tr>
+          <tr><td>corridorkit send 50 --memo salary</td><td>path payment with the quoted minimum</td></tr>
+          <tr><td>corridorkit escrow create 100 --deadline 600</td><td>claimable balance with a refund window</td></tr>
+          <tr><td>corridorkit escrow create 100 --release-in 86400</td><td>payday: the recipient can only claim tomorrow</td></tr>
+          <tr><td>corridorkit escrow claim ID · reclaim ID</td><td>either side settles, when the ledger says so</td></tr>
+          <tr><td>corridorkit doctor</td><td>score the corridor: routing, pricing, freshness, depth</td></tr>
+          <tr><td>corridorkit receipts</td><td>the full receipt log</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <div>CorridorKit · MIT · Simsue Labs, 2026<br /><span style="color:#5c6f8c">Built for Build Your Bridge: Hackathon — Stellar Chile · Stellar Türkiye · Rise In</span></div>
+    <div><a href="https://github.com/simsue-labs/corridorkit">github.com/simsue-labs/corridorkit</a></div>
+  </footer>
+</div>
+
+<script>
+const fmt = (v, digits = 7) => {
+  const n = Number(v);
+  if (!isFinite(n)) return v;
+  return n.toLocaleString("en-US", { maximumFractionDigits: digits });
+};
+
+async function loadReceipts() {
+  const body = document.getElementById("receipts");
+  try {
+    const res = await fetch("receipts.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    window.CORRIDOR = data;
+
+    const rows = data.receipts.map((r) => {
+      const refund = r.kind.includes("reclaim") ? " refund" : "";
+      const summary = r.summary.replace(/,?GC[A-Z0-9]{54}/g, "…");
+      return `<tr>
+        <td><span class="kind${refund}">${r.kind.replace(/_/g, " ")}</span></td>
+        <td class="m" style="color:#9fb0c9">${summary}</td>
+        <td class="m"><a href="${r.explorer}" target="_blank" rel="noreferrer">${r.tx_hash.slice(0, 10)}…${r.tx_hash.slice(-6)}</a></td>
+      </tr>`;
+    });
+    body.innerHTML = rows.join("");
+    document.getElementById("gen").textContent = data.generated_at.replace("T", " ").replace("Z", " UTC");
+
+    const q = data.quote;
+    document.getElementById("quote-rows").innerHTML = `
+      <div class="row"><span class="k">send</span><span class="v">${q.send_amount} XLM · $${fmt(q.send_usd, 6)}</span></div>
+      <div class="row"><span class="k">receive</span><span class="v">${q.dest_amount} tBRL · $${fmt(q.dest_usd, 6)}</span></div>
+      <div class="row"><span class="k">executed rate</span><span class="v">${Number(q.rate).toFixed(9)} tBRL / XLM</span></div>
+      <div class="row"><span class="k">Reflector mid</span><span class="v">${Number(q.mid_rate).toFixed(9)} tBRL / XLM</span></div>
+      <div class="row"><span class="k">corridor cost</span><span class="v amber">${q.cost_bps} bps</span></div>
+      <div class="row"><span class="k">oracle inputs</span><span class="v">BRL $${Number(q.oracle.BRL.value).toFixed(6)} (fx) · XLM $${Number(q.oracle.XLM.value).toFixed(6)} (cex)</span></div>
+      <div class="row"><span class="k">network fee</span><span class="v">${q.network_fee_xlm} XLM</span></div>`;
+  } catch (err) {
+    body.innerHTML = `<tr><td colspan="3" class="m">receipts.json is unavailable in this view — see it in the repository.</td></tr>`;
+  }
+}
+
+document.getElementById("go").addEventListener("click", async () => {
+  const out = document.getElementById("live");
+  const amount = document.getElementById("amt").value.trim();
+  const data = window.CORRIDOR;
+  if (!data) { out.textContent = "Receipts not loaded yet."; return; }
+  if (!/^[0-9]+(\.[0-9]{1,7})?$/.test(amount) || Number(amount) <= 0) {
+    out.textContent = "Enter a positive XLM amount (max 7 decimals).";
+    return;
+  }
+  out.textContent = "asking Horizon…";
+  const [code, issuerShort] = data.quote.destination.split(":");
+  const issuer = issuerShort.split("…")[0];
+  const destFull = data.receipts.find((r) => r.kind === "path_payment")?.detail?.dest_asset || "";
+  const issuerFull = destFull.split(":")[1] || "";
+  const url = `https://horizon-testnet.stellar.org/paths/strict-send?source_asset_type=native&source_amount=${encodeURIComponent(amount)}&destination_assets=${code}%3A${issuerFull}`;
+  try {
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    const json = await res.json();
+    const best = json?._embedded?.records?.[0];
+    if (!best) {
+      out.textContent = "No path right now — the demo maker’s offer has been taken. Recorded quote above still stands.";
+      return;
+    }
+    const rate = (Number(best.destination_amount) / Number(amount)).toFixed(6);
+    out.textContent = `live: ${amount} XLM → ${best.destination_amount} ${code} (${rate} ${code}/XLM) — maker offer on testnet`;
+  } catch (e) {
+    out.textContent = "Horizon unreachable from this view; the recorded quote above is unchanged.";
+  }
+});
+
+loadReceipts();
+</script>
+</body>
+</html>
