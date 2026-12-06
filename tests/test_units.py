@@ -169,6 +169,17 @@ class TestCliParsing:
         assert args.amount == "50"
         assert args.state.endswith("state.json")
 
+    @pytest.mark.parametrize(
+        "argv",
+        [["--json", "quote", "50"], ["quote", "50", "--json"], ["quote", "--json", "50"]],
+    )
+    def test_json_flag_is_accepted_before_and_after_the_command(self, argv):
+        assert build_parser().parse_args(argv).json is True
+
+    def test_state_flag_after_the_command(self):
+        args = build_parser().parse_args(["quote", "50", "--state", "/tmp/x.json"])
+        assert args.state == "/tmp/x.json"
+
     def test_escrow_subcommand(self):
         args = build_parser().parse_args(["escrow", "create", "100", "--deadline", "60"])
         assert args.escrow_command == "create"

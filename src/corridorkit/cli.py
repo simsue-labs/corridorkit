@@ -31,9 +31,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--state", default=DEFAULT_STATE_PATH, help="corridor state file")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
+
+    # The same two flags are accepted after the subcommand too, so both
+    # `corridorkit --json quote 50` and `corridorkit quote 50 --json` work.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--state", default=argparse.SUPPRESS, help="corridor state file")
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                        help="print machine-readable JSON")
+
     sub = parser.add_subparsers(dest="command", required=True)
 
-    bootstrap = sub.add_parser("bootstrap", help="build a corridor from scratch on testnet")
+    bootstrap = sub.add_parser("bootstrap", parents=[common], help="build a corridor from scratch on testnet")
     bootstrap.add_argument("--network", default="testnet", choices=["testnet", "public"])
     bootstrap.add_argument("--code", default="tBRL", help="corridor token code")
     bootstrap.add_argument("--peg", default="BRL", help="ISO currency the token tracks")
@@ -43,14 +51,14 @@ def build_parser() -> argparse.ArgumentParser:
     bootstrap.add_argument("--force", action="store_true", help="overwrite an existing state file")
     bootstrap.add_argument("--quiet", action="store_true")
 
-    quote = sub.add_parser("quote", help="quote a payment through the corridor")
+    quote = sub.add_parser("quote", parents=[common], help="quote a payment through the corridor")
     quote.add_argument("amount", help="amount of XLM to send")
 
-    send = sub.add_parser("send", help="execute a quoted path payment")
+    send = sub.add_parser("send", parents=[common], help="execute a quoted path payment")
     send.add_argument("amount", help="amount of XLM to send")
     send.add_argument("--memo", default=None)
 
-    escrow = sub.add_parser("escrow", help="time-bound escrow operations")
+    escrow = sub.add_parser("escrow", parents=[common], help="time-bound escrow operations")
     escrow_sub = escrow.add_subparsers(dest="escrow_command", required=True)
     escrow_create = escrow_sub.add_parser("create", help="lock tokens for the recipient")
     escrow_create.add_argument("amount")
@@ -63,10 +71,10 @@ def build_parser() -> argparse.ArgumentParser:
     escrow_reclaim.add_argument("id")
     escrow_sub.add_parser("list", help="claimable balances for the recipient")
 
-    doctor = sub.add_parser("doctor", help="score the corridor")
+    doctor = sub.add_parser("doctor", parents=[common], help="score the corridor")
     doctor.add_argument("--max-spread-bps", type=int, default=400)
 
-    receipts = sub.add_parser("receipts", help="show the corridor's receipt log")
+    receipts = sub.add_parser("receipts", parents=[common], help="show the corridor's receipt log")
     receipts.add_argument("--limit", type=int, default=20)
 
     return parser
@@ -174,8 +182,8 @@ def _print_summary(payload: dict) -> None:
 
 
 def _print_quote(payload: dict) -> None:
-    print(f"send      {payload['send_amount']} XLM "
-          f"(${payload['send_usd']})" if payload["send_usd"] else f"send {payload['send_amount']} XLM")
+    usd = f" (${payload['send_usd']})" if payload["send_usd"] else ""
+    print(f"send      {payload['send_amount']} XLM{usd}")
     print(f"receive   {payload['dest_amount']} ({payload['destination'].split(':')[0]}) min {payload['dest_min']}")
     print(f"rate      {payload['rate']}")
     if payload["mid_rate"]:

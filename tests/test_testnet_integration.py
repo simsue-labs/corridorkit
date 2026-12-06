@@ -15,6 +15,7 @@ from decimal import Decimal
 import pytest
 
 from corridorkit.config import TESTNET
+from corridorkit.errors import NetworkError
 from corridorkit.harness import Corridor
 
 pytestmark = pytest.mark.skipif(
@@ -60,7 +61,7 @@ def test_escrow_claim_and_refund(corridor):
     assert Decimal(corridor.balance("recipient", corridor.asset)) >= Decimal("5")
 
     refundable = corridor.escrow("3", deadline_seconds=25)
-    with pytest.raises(Exception):
+    with pytest.raises(NetworkError):
         corridor.reclaim(refundable.balance_id)  # the refund window is still closed
     time.sleep(35)
     corridor.reclaim(refundable.balance_id)
