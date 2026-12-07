@@ -60,10 +60,13 @@ def test_escrow_claim_and_refund(corridor):
     corridor.claim(claimed.balance_id)
     assert Decimal(corridor.balance("recipient", corridor.asset)) >= Decimal("5")
 
-    refundable = corridor.escrow("3", deadline_seconds=25)
+    # A 60 s window leaves room for the transaction round trips before the
+    # "still closed" attempt; the wait then runs to the window's own deadline.
+    refundable = corridor.escrow("3", deadline_seconds=60)
     with pytest.raises(NetworkError):
         corridor.reclaim(refundable.balance_id)  # the refund window is still closed
-    time.sleep(35)
+    remaining = (refundable.refund_at or 0) - corridor.ledger_time()
+    time.sleep(max(0, remaining) + 5)
     corridor.reclaim(refundable.balance_id)
 
 

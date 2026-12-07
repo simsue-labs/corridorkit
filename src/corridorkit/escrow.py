@@ -119,7 +119,12 @@ def create_escrow(
         memo=memo,
     )
     balance_id = find_created_balance(
-        network, claimant=recipient, asset=asset, amount=amount_dec, ledger=submitted.ledger
+        network,
+        claimant=recipient,
+        asset=asset,
+        amount=amount_dec,
+        ledger=submitted.ledger,
+        tx_hash=submitted.hash,
     )
     escrow = Escrow(
         balance_id=balance_id,
@@ -152,8 +157,19 @@ def find_created_balance(
     asset: CorridorAsset,
     amount: Decimal,
     ledger: int | None = None,
+    tx_hash: str | None = None,
 ) -> str:
-    """Identify the claimable balance the transaction just created."""
+    """Identify the claimable balance the transaction just created.
+
+    The transaction's own effects name the balance (``claimable_balance_created``),
+    which is exact. Only when Horizon has not indexed them yet does this fall back
+    to matching claimant, asset, amount and ledger — and it fails loudly rather
+    than guessing when two identical balances exist.
+    """
+    if tx_hash is not None:
+        created = _balance_from_effects(network, tx_hash)
+        if created is not None:
+            return created
     records = list_claimable(network, claimant)
     candidates = [
         record
@@ -163,15 +179,49 @@ def find_created_balance(
     if not candidates:
         raise EscrowError(
             "the escrow transaction landed but no matching claimable balance is visible "
-            "for the recipient",
+            "for the recipient; it may need another ledger",
             claimant=claimant,
             asset=str(asset),
         )
     if ledger is not None:
         same_ledger = [r for r in candidates if r.get("last_modified_ledger") == ledger]
-        if same_ledger:
+        if len(same_ledger) == 1:
             return same_ledger[0]["id"]
-    return max(candidates, key=lambda r: r.get("last_modified_ledger", 0))["id"]
+        if len(same_ledger) > 1:
+            raise EscrowError(
+                "two identical claimable balances were created in the same ledger; "
+                "refusing to guess which one this transaction made",
+                ledger=ledger,
+            )
+        raise EscrowError(
+            "the transaction's claimable balance is not visible yet; retry `escrow list` "
+            "rather than creating another escrow",
+            ledger=ledger,
+        )
+    if len(candidates) > 1:
+        raise EscrowError(
+            "more than one matching claimable balance exists and none is tied to this "
+            "transaction; refusing to guess"
+        )
+    return candidates[0]["id"]
+
+
+def _balance_from_effects(network: Network, tx_hash: str) -> str | None:
+    """Read the balance id a transaction created from its Horizon effects."""
+    try:
+        effects = (
+            Server(network.horizon_url)
+            .effects()
+            .for_transaction(tx_hash)
+            .limit(50)
+            .call()["_embedded"]["records"]
+        )
+    except Exception:  # noqa: BLE001 - effects are an optimisation, not the only route
+        return None
+    for effect in effects:
+        if effect.get("type") == "claimable_balance_created" and effect.get("balance_id"):
+            return str(effect["balance_id"])
+    return None
 
 
 def claim_escrow(

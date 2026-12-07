@@ -6,7 +6,7 @@ CorridorKit is a Python toolkit and CLI for builders who want to test a cross-bo
 payment corridor on Stellar without first rebuilding the same plumbing every time:
 four funded accounts, an issued local-currency token, trustlines, a DEX market with a
 maker quote, path payments that actually route, and time-bound escrow the recipient or
-the sender can settle. Every corridor step is priced against the
+the sender can settle. Every maker price and every quote is measured against the
 [Reflector](https://reflector.network) SEP-40 oracle, so a quote reports what a
 remittance builder actually has to defend: **the cost of the corridor in basis points
 against the mid-market rate.**
@@ -14,7 +14,7 @@ against the mid-market rate.**
 ```
 corridorkit bootstrap --peg BRL      # a live XLM → tBRL corridor on testnet
 corridorkit quote 50                 # 50 XLM → 33.3493717 tBRL, 150 bps vs mid
-corridorkit send 50 --memo salary    # a real path payment, receipted
+corridorkit send 50 --dest-min 33.18 # a real path payment, receipted
 corridorkit escrow create 100 --deadline 600
 corridorkit doctor                   # score the corridor
 ```
@@ -28,16 +28,31 @@ Live demo, receipts and video: **https://simsue-labs.github.io/corridorkit/**
 Anyone building remittances on Stellar starts with the same week of setup: fund accounts,
 issue the destination token, open trustlines on both sides, find a maker so
 `strict_send_paths` returns something, and then guess whether the rate they got is good.
-CorridorKit compresses that week into a bootstrap that takes about twenty seconds, and
-turns "is this corridor any good?" into numbers:
+CorridorKit compresses that week into one bootstrap — under a minute on a quiet testnet —
+and turns "is this corridor any good?" into numbers:
 
 | Question a builder asks | What CorridorKit answers |
 | --- | --- |
 | Does the corridor route at all? | `quote` runs Horizon path finding; no market is an explicit `quote_error`, not a zero |
-| What does it cost? | all-in cost in bps against the Reflector mid, both ends converted to USD |
+| What does it cost? | all-in cost in bps against the Reflector mid — maker margin, DEX price and the network fee — with both ends converted to USD |
 | Is the price fresh? | every oracle reading carries its timestamp and age; stale feeds raise `stale_price` |
 | Can the recipient be paid safely? | claimable balances with ledger-enforced claim / refund predicates |
 | Can I prove any of it? | one JSONL receipt per action: tx hash, ledger, explorer link, amounts |
+
+## Who this is for, and where it stops
+
+This is a **builder tool**, not a remittance app: the engineer at an anchor, wallet or
+aggregator who has to answer "what does this corridor cost, and does settlement work?"
+before writing production code. It gives them a reproducibility harness, the bps math and
+the strict payment bounds, so the first week of plumbing is one command and the next week
+is spent on their product.
+
+It deliberately stops at the sandbox edge: testnet accounts and a synthetic
+issuer, no anchor SEP-24/SEP-31 integration, no KYC, no custody, no production
+liquidity. Escrow is a claimable balance with time predicates — perfect for payday and
+refund windows, not for disputes or conditions that need contract logic; that is where a
+Soroban contract would come next, and the toolkit is built so its numbers can be carried
+into one.
 
 ## How it works
 
@@ -60,8 +75,11 @@ turns "is this corridor any good?" into numbers:
 2. **Quote** finds the best path and converts both ends into the feed's base (USD), so
    the corridor reports `cost_bps` — the number that includes the maker margin, the DEX
    price and the network fee.
-3. **Send** executes `path_payment_strict_send` with the quoted destination minimum, so
-   a market that moved fails the payment instead of quietly paying less.
+3. **Send** executes `path_payment_strict_send` with a destination minimum. Pass the
+   `dest_min` your quote printed (`send 50 --dest-min 33.18`) and the number the sender
+   agreed to is enforced on chain: a book that moved against you fails the payment instead
+   of quietly paying the recipient less. Without `--dest-min` the command quotes fresh and
+   says so in its output.
 4. **Escrow** locks the token in a claimable balance: the recipient can claim now (or
    only after `--release-in`), the sender can reclaim after `--deadline`. The predicates
    are ledger time, enforced by stellar-core.
@@ -79,6 +97,39 @@ PYTHONPATH=src python3 -m corridorkit.cli quote 50
 Requires Python 3.11+ and [`stellar-sdk`](https://github.com/StellarCN/py-stellar-base) 17.
 No Rust, no Soroban CLI, no wallet extension: the oracle is read by simulating a
 contract call over Soroban RPC.
+
+## Use it from Python
+
+The CLI is a thin layer over the library, so a corridor can be part of another tool:
+
+```python
+from corridorkit import TESTNET, Corridor
+
+corridor = Corridor.bootstrap(network=TESTNET, peg="BRL", spread_bps=150)
+quote = corridor.quote("50")
+print(quote.dest_amount, quote.cost_bps)      # 33.3493717 150
+
+paid = corridor.send("50", dest_min=quote.dest_min, memo="salary")
+escrow = corridor.escrow("100", deadline_seconds=600, release_at=None)
+print(paid["tx_hash"], escrow.balance_id)
+```
+
+Errors are typed (`StalePriceError`, `QuoteError`, `EscrowError`, `NetworkError`), so the
+caller can branch on a reason rather than parse a string.
+
+Every piece works on its own, too — a project that does not need a corridor can use the
+oracle and the pricing maths directly:
+
+```python
+from corridorkit import TESTNET, ReflectorOracle, CorridorAsset
+from corridorkit.market import maker_price
+
+oracle = ReflectorOracle(TESTNET, "G…your funded testnet account…")
+brl = oracle.price("BRL", feed="fx")          # raises stale_price if older than 900 s
+xlm = oracle.price("XLM", feed="cex")
+price = maker_price(brl.value, xlm.value, spread_bps=150)   # XLM per tBRL
+print(brl.value, xlm.value, price, brl.age_seconds())
+```
 
 ## Run the whole story
 
@@ -130,9 +181,9 @@ the combination this hackathon's Open / Builder Tools track rewards.
 
 | Command | What it does |
 | --- | --- |
-| `bootstrap --peg BRL [--code tBRL] [--spread-bps 150]` | build and save a corridor |
+| `bootstrap --peg BRL [--code tBRL] [--spread-bps 150] [--force]` | build and save a corridor |
 | `quote AMOUNT` | quote `AMOUNT` XLM into the corridor token, with cost bps |
-| `send AMOUNT [--memo M]` | execute the quoted path payment |
+| `send AMOUNT [--dest-min D] [--memo M]` | execute the path payment; `--dest-min` pins the quote |
 | `escrow create AMOUNT [--deadline S] [--release-in S]` | lock tokens with time predicates |
 | `escrow claim ID` / `escrow reclaim ID` | recipient claims / sender refunds |
 | `escrow list` | claimable balances for the recipient |
@@ -146,26 +197,49 @@ Add `--json` to any command for machine-readable output; errors are
 ## Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest -q                    # 26 offline tests, no network
+PYTHONPATH=src python3 -m pytest -q                    # 45 offline tests, no network
 CORRIDORKIT_TESTNET=1 PYTHONPATH=src python3 -m pytest -q tests/test_testnet_integration.py
 ```
 
-The offline suite covers amount precision, asset parsing, maker pricing, claim
-predicates, Horizon error mapping, receipt storage, state permissions and — against a
-real captured wire payload — Reflector's `Option<PriceData>` decoding. The integration
-suite runs the full corridor on testnet: routes, prices within tolerance, moves value,
-claims, proves the refund window is closed before its deadline, and asserts `doctor` is
-healthy.
+The offline suite covers amount precision, asset parsing, maker pricing, the all-in
+`cost_bps` arithmetic (a 150 bps corridor measures 150 bps, network fee included), claim
+predicates, Horizon error mapping, transaction recovery (a failed transaction is never
+reported as landed), ledger-time parsing, receipt storage, state permissions and guards,
+and — against a real captured wire payload — Reflector's `Option<PriceData>` decoding and
+freshness rules. The integration suite runs the full corridor on testnet: routes, prices
+within tolerance, moves value, claims, proves the refund window is closed before its
+deadline, and asserts `doctor` is healthy.
 
 ## Notes and limits
 
 * The state file (`.corridorkit/state.json`) contains **testnet secret keys**; it is
-  written with mode `0600` and git-ignored. Never reuse these keys on mainnet.
+  created with mode `0600` before the first byte is written, replaced atomically, and
+  git-ignored. It is written as soon as the four accounts exist (`"stage": "accounts"`)
+  and again when the corridor routes (`"stage": "ready"`), so a failure halfway cannot
+  strand funded accounts whose keys only lived in memory. Never reuse these keys on
+  mainnet.
+* Transactions are built and signed once from a 100-stroop base fee (0.00001 XLM). Only a
+  `tx_insufficient_fee` answer rebuilds at a higher fee; a lost response is checked by
+  transaction hash before anything is resubmitted, so a payment that landed is reported
+  as landed rather than sent twice.
+* `bootstrap --network public` is rejected: the four roles are funded from Friendbot,
+  which is testnet-only. Mainnet endpoints are configured for quoting, not for this
+  bootstrap.
 * The testnet FX feed quotes EUR, GBP, CHF, CAD, MXN, ARS, BRL, THB and XAU; TRY and KRW
   are not published on testnet. `--peg` accepts any symbol the configured feed quotes,
-  and a missing feed is reported (`no USD basis`) instead of guessed.
-* CorridorKit does not custody funds. Escrow is a claimable balance, not a contract, so
-  there is no code to audit between the two parties — the ledger enforces the timing.
+  and a missing, stale or non-positive feed is reported (`no USD basis`, `stale_price`)
+  instead of guessed.
+* Every oracle reading carries its timestamp; readings older than 900 s are rejected for
+  pricing, so a frozen testnet feed cannot silently become the mid.
+* Escrow deadlines are anchored to the newest ledger's close time, not the machine clock,
+  because claimable-balance predicates are compared against ledger time.
+* `cost_bps` is computed against the oracle mid as `(send + network fee) / (dest × mid) − 1`,
+  so it is an all-in number rather than a spread-only one; on a 50 XLM quote the 0.00001 XLM
+  fee moves it by 0.002 bps.
+* CorridorKit does not custody funds. Escrow is a native claimable balance whose claim and
+  refund conditions are enforced by Stellar's ledger predicates, so the two parties need
+  no custom Soroban contract between them; that also means there is no contract-level
+  dispute logic — just time.
 * Mainnet endpoints and Reflector feeds are configured in `corridorkit/config.py`; the
   tool defaults to testnet on purpose.
 

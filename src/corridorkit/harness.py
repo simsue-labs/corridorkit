@@ -20,7 +20,7 @@ from stellar_sdk import Keypair
 
 from .accounts import create_role, ensure_trustline, keypair_of, xlm_balance
 from .assets import CorridorAsset, to_amount
-from .chain import balances
+from .chain import balances, latest_ledger_time
 from .config import Network, get_network
 from .errors import CorridorKitError, MarketError
 from .escrow import Escrow, claim_escrow, create_escrow, list_claimable, reclaim_escrow
@@ -30,7 +30,7 @@ from .payments import send_strict_receive, send_strict_send
 from .quote import Quote, quote_corridor
 from .receipts import DEFAULT_PATH, Receipt, ReceiptStore
 
-STATE_VERSION = 2
+STATE_VERSION = 3
 DEFAULT_STATE_PATH = ".corridorkit/state.json"
 
 
@@ -43,10 +43,13 @@ class CorridorState:
     receipts_path: str = DEFAULT_PATH
     created_at: str = field(default_factory=lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     version: int = STATE_VERSION
+    #: ``accounts`` while a bootstrap is mid-flight, ``ready`` once it routed.
+    stage: str = "ready"
 
     def to_dict(self) -> dict:
         return {
             "version": self.version,
+            "stage": self.stage,
             "network": self.network,
             "created_at": self.created_at,
             "asset": self.asset,
@@ -65,12 +68,18 @@ class CorridorState:
             receipts_path=data.get("receipts_path", DEFAULT_PATH),
             created_at=data.get("created_at", ""),
             version=data.get("version", STATE_VERSION),
+            stage=data.get("stage", "ready"),
         )
 
     def save(self, path: str | os.PathLike = DEFAULT_STATE_PATH) -> Path:
+        """Write the state atomically, secret-key permissions from the first byte."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(self.to_dict(), indent=2), encoding="utf-8")
+        temporary = target.with_name(target.name + ".tmp")
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(self.to_dict(), indent=2))
+        temporary.replace(target)
         target.chmod(0o600)  # the file holds testnet secret keys
         return target
 
@@ -80,6 +89,10 @@ class CorridorState:
             return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
         except FileNotFoundError as exc:
             raise CorridorKitError(f"no corridor state at {path}; run `corridorkit bootstrap` first") from exc
+        except json.JSONDecodeError as exc:
+            raise CorridorKitError(
+                f"corridor state at {path} is not valid JSON; re-run `corridorkit bootstrap --force`"
+            ) from exc
 
 
 class Corridor:
@@ -105,8 +118,21 @@ class Corridor:
         state_path: str | os.PathLike = DEFAULT_STATE_PATH,
         receipts_path: str | os.PathLike = DEFAULT_PATH,
         quiet: bool = False,
+        force: bool = False,
     ) -> Corridor:
-        """Build a working corridor end to end and write its state file."""
+        """Build a working corridor end to end and write its state file.
+
+        The state file is written as soon as the accounts exist and rewritten at
+        the end, so a failure halfway (an oracle hiccup, a slow ledger) cannot
+        strand funded accounts whose secret keys were only in memory. A rerun
+        replaces the file only with ``force``; the old testnet accounts stay on
+        chain either way.
+        """
+        if Path(state_path).exists() and not force:
+            raise CorridorKitError(
+                f"a corridor already exists at {state_path}; pass --force to replace "
+                "its state file (the old testnet accounts stay on chain)"
+            )
         say = (lambda *_: None) if quiet else print
         store = ReceiptStore(receipts_path)
 
@@ -117,6 +143,14 @@ class Corridor:
             say(f"   {role:<9} {roles[role]['public_key']}")
 
         asset = CorridorAsset(code=code, issuer=roles["issuer"]["public_key"], peg=peg, feed="fx")
+        state = CorridorState(
+            network=network.name,
+            asset=asset.to_dict(),
+            accounts=roles,
+            receipts_path=str(receipts_path),
+            stage="accounts",
+        )
+        state.save(state_path)  # the keys are on disk before anything else can fail
         maker_kp = keypair_of(roles["maker"])
         sender_kp = keypair_of(roles["sender"])
         recipient_kp = keypair_of(roles["recipient"])
@@ -145,23 +179,18 @@ class Corridor:
         say("⑥ waiting until the corridor routes…")
         path_quote = _wait_for_path(network, CorridorAsset(code="XLM", peg="XLM", feed="cex"), "10", asset)
 
-        state = CorridorState(
-            network=network.name,
-            asset=asset.to_dict(),
-            accounts=roles,
-            market={
-                "liquidity": liquidity,
-                "price_xlm_per_asset": str(price),
-                "spread_bps": spread_bps,
-                "offer_tx": offer.hash,
-                "path_rate": str(path_quote.rate) if path_quote else None,
-                "oracle": {
-                    "fixture": fiat_price.to_dict(),
-                    "xlm": xlm_price.to_dict(),
-                },
+        state.market = {
+            "liquidity": liquidity,
+            "price_xlm_per_asset": str(price),
+            "spread_bps": spread_bps,
+            "offer_tx": offer.hash,
+            "path_rate": str(path_quote.rate) if path_quote else None,
+            "oracle": {
+                "fixture": fiat_price.to_dict(),
+                "xlm": xlm_price.to_dict(),
             },
-            receipts_path=str(receipts_path),
-        )
+        }
+        state.stage = "ready"
         state.save(state_path)
 
         for kind, tx_hash in (("bootstrap_trustline", h) for h in trust_hashes.values() if h):
@@ -220,6 +249,10 @@ class Corridor:
     def oracle(self) -> ReflectorOracle:
         return ReflectorOracle(self.network, self.public("sender"))
 
+    def ledger_time(self) -> int:
+        """Newest ledger close time, the clock escrow predicates are judged on."""
+        return latest_ledger_time(self.network)
+
     def quote(self, amount: str | Decimal, *, use_oracle: bool = True) -> Quote:
         return quote_corridor(
             self.network,
@@ -229,8 +262,21 @@ class Corridor:
             oracle=self.oracle() if use_oracle else None,
         )
 
-    def send(self, amount: str | Decimal, *, memo: str | None = None) -> dict:
+    def send(
+        self,
+        amount: str | Decimal,
+        *,
+        memo: str | None = None,
+        dest_min: str | Decimal | None = None,
+    ) -> dict:
+        """Pay ``amount``; with ``dest_min`` the quoted minimum is enforced on chain.
+
+        Passing the ``dest_min`` printed by an earlier ``quote`` is what makes a
+        moved book fail the payment instead of quietly paying the recipient less:
+        the transaction carries the number the sender saw, not a fresh one.
+        """
         quote = self.quote(amount)
+        minimum = to_amount(dest_min) if dest_min is not None else quote.dest_min
         submitted = send_strict_send(
             self.network,
             self.keypair("sender"),
@@ -238,13 +284,15 @@ class Corridor:
             self.xlm,
             quote.send_amount,
             self.asset,
-            quote.dest_min,
+            minimum,
             quote.path,
             memo=memo,
             store=self.store,
         )
         return {
             "quote": quote.to_dict(),
+            "dest_min": str(minimum),
+            "pinned": dest_min is not None,
             "tx_hash": submitted.hash,
             "ledger": submitted.ledger,
             "explorer": self.network.tx_url(submitted.hash),
@@ -309,9 +357,15 @@ class Corridor:
         memo: str | None = None,
         fund: bool = True,
     ) -> Escrow:
+        if deadline_seconds is not None and deadline_seconds < 0:
+            raise CorridorKitError("deadline_seconds cannot be negative; use 0 for no refund window")
+        if release_at is not None and release_at <= int(time.time()) - 60:
+            raise CorridorKitError("release_at must be in the future")
         if fund:
             self.acquire_token(amount)
-        refund_at = int(time.time()) + deadline_seconds if deadline_seconds else None
+        # Predicates are ledger time, so the deadline is anchored to the newest
+        # ledger's close time rather than this machine's clock.
+        refund_at = latest_ledger_time(self.network) + deadline_seconds if deadline_seconds else None
         return create_escrow(
             self.network,
             self.keypair("sender"),
@@ -397,8 +451,13 @@ class Corridor:
             checks.append(
                 {
                     "name": "recipient_holds_token",
-                    "ok": True,
-                    "detail": f"{balance} {self.asset} (a received value, not a seeded one)",
+                    "ok": balance > 0,
+                    "detail": (
+                        f"{balance} {self.asset} (a received value, not a seeded one)"
+                        if balance > 0
+                        else f"0 {self.asset}: nothing has reached the recipient yet "
+                        "— run `send` or claim a balance"
+                    ),
                 }
             )
         except Exception as exc:  # noqa: BLE001

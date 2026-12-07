@@ -77,6 +77,27 @@ def network_fee(network: Network, operations: int = 1) -> Decimal:
     return stroops / STROOPS_PER_XLM
 
 
+def corridor_cost_bps(
+    send_amount: str | Decimal,
+    dest_amount: str | Decimal,
+    mid_rate: Decimal,
+    fee_xlm: str | Decimal | None = None,
+) -> int:
+    """All-in corridor cost in bps against the mid rate, network fee included.
+
+    ``mid_rate`` is destination units per source unit (tBRL per XLM), the same
+    orientation as a path quote's rate. The fair send for ``dest_amount`` is
+    ``dest_amount / mid_rate``; anything the sender pays above that — the maker
+    margin, the DEX price and the network fee — is the corridor's cost. 150 bps
+    is 1.5% worse than mid.
+    """
+    if mid_rate <= 0:
+        raise QuoteError("cannot price a corridor whose mid value is zero")
+    fair_send = Decimal(str(dest_amount)) / mid_rate
+    paid = Decimal(str(send_amount)) + Decimal(str(fee_xlm or 0))
+    return int(((paid / fair_send) - 1) * Decimal(10_000))
+
+
 def quote_corridor(
     network: Network,
     source: CorridorAsset,
@@ -115,11 +136,21 @@ def quote_corridor(
     except OracleError as exc:
         return _replace_note(quote, f"no USD basis: {exc.message}")
 
+    if source_price.value <= 0 or dest_price.value <= 0:
+        return _replace_note(
+            quote,
+            f"no USD basis: oracle returned a non-positive price "
+            f"({source.symbol} {source_price.value}, {destination.symbol} {dest_price.value})",
+        )
+
     mid_rate = source_price.value / dest_price.value
     send_usd = amount * source_price.value
     dest_usd = path_quote.destination_amount * dest_price.value
-    # cost_bps: how much worse the recipient's rate is than the mid rate.
-    cost_bps = int(((mid_rate / path_quote.rate) - 1) * Decimal(10_000))
+    # cost_bps: how much worse the sender's all-in cost is than the mid rate,
+    # including the network fee (0.00001 XLM on a 50 XLM quote is 0.002 bps).
+    cost_bps = corridor_cost_bps(
+        amount, path_quote.destination_amount, mid_rate, fee_xlm=quote.network_fee_xlm
+    )
     return Quote(
         **{
             **quote.__dict__,

@@ -13,12 +13,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stellar_sdk import Keypair, Server
+from stellar_sdk.exceptions import BadResponseError, NotFoundError
+from stellar_sdk.exceptions import ConnectionError as HorizonConnectionError
 from stellar_sdk.operation import CreatePassiveSellOffer, ManageSellOffer, Payment
 
 from .assets import CorridorAsset
 from .chain import Submitted, submit
 from .config import Network
-from .errors import MarketError
+from .errors import MarketError, NetworkError
 from .oracle import Price
 
 
@@ -133,12 +135,15 @@ def best_path(
 ) -> PathQuote | None:
     """Best documented path for a strict-send payment; ``None`` if no market."""
     server = Server(network.horizon_url)
-    records = (
-        server.strict_send_paths(
-            source.to_sdk(), str(source_amount), [destination.to_sdk()]
+    try:
+        records = (
+            server.strict_send_paths(
+                source.to_sdk(), str(source_amount), [destination.to_sdk()]
+            )
+            .call()["_embedded"]["records"]
         )
-        .call()["_embedded"]["records"]
-    )
+    except (HorizonConnectionError, OSError, BadResponseError, NotFoundError) as exc:
+        raise NetworkError(f"Horizon path finding failed for {source} → {destination}: {exc}") from exc
     if not records:
         return None
     record = records[0]
@@ -161,12 +166,15 @@ def best_receive_path(
 ) -> PathQuote | None:
     """Best path that delivers an exact ``destination_amount``."""
     server = Server(network.horizon_url)
-    records = (
-        server.strict_receive_paths(
-            [source.to_sdk()], destination.to_sdk(), str(destination_amount)
+    try:
+        records = (
+            server.strict_receive_paths(
+                [source.to_sdk()], destination.to_sdk(), str(destination_amount)
+            )
+            .call()["_embedded"]["records"]
         )
-        .call()["_embedded"]["records"]
-    )
+    except (HorizonConnectionError, OSError, BadResponseError, NotFoundError) as exc:
+        raise NetworkError(f"Horizon path finding failed for {source} → {destination}: {exc}") from exc
     if not records:
         return None
     record = records[0]
@@ -188,9 +196,12 @@ def open_offers(
 ) -> list[dict]:
     """Sell offers currently resting in the corridor's book."""
     server = Server(network.horizon_url)
-    return (
-        server.offers()
-        .for_selling(selling.to_sdk())
-        .for_buying(buying.to_sdk())
-        .call()["_embedded"]["records"]
-    )
+    try:
+        return (
+            server.offers()
+            .for_selling(selling.to_sdk())
+            .for_buying(buying.to_sdk())
+            .call()["_embedded"]["records"]
+        )
+    except (HorizonConnectionError, OSError, BadResponseError, NotFoundError) as exc:
+        raise NetworkError(f"Cannot read the offer book: {exc}") from exc

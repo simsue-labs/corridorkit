@@ -13,14 +13,15 @@ import pytest
 from stellar_sdk import ClaimPredicate, scval, xdr
 
 from corridorkit.assets import AmountError, CorridorAsset, to_amount
-from corridorkit.chain import _describe_bad_request
+from corridorkit.chain import _describe_bad_request, parse_closed_at
 from corridorkit.cli import build_parser
-from corridorkit.errors import EscrowError, MarketError
+from corridorkit.config import TESTNET
+from corridorkit.errors import CorridorKitError, EscrowError, MarketError, QuoteError
 from corridorkit.escrow import build_predicates
 from corridorkit.harness import CorridorState
 from corridorkit.market import maker_price
-from corridorkit.oracle import parse_price_data
-from corridorkit.quote import Quote
+from corridorkit.oracle import Price, parse_price_data
+from corridorkit.quote import Quote, corridor_cost_bps
 from corridorkit.receipts import Receipt, ReceiptStore
 
 # Reflector testnet CEX feed, lastprice(Asset::Other("XLM")) — captured live.
@@ -87,6 +88,48 @@ class TestPricing:
             path=[],
         )
         assert quote.dest_min == Decimal("33.0340000")
+
+
+class TestCorridorCost:
+    """The bps number is the product's whole claim, so it is pinned down here."""
+
+    def test_150_bps_spread_is_150_bps_of_cost(self):
+        # The recorded run: 50 XLM bought 33.3493717 tBRL, mid = $0.118708 / $0.175345.
+        mid = Decimal("0.118708") / Decimal("0.175345")  # tBRL per XLM
+        assert corridor_cost_bps("50", "33.3493717", mid, "0.00001") == 150
+
+    def test_network_fee_is_included_in_the_cost(self):
+        mid = Decimal("0.118708") / Decimal("0.175345")
+        dest = Decimal("33.3493717")
+        without = corridor_cost_bps("50", dest, mid, None)
+        with_fee = corridor_cost_bps("50", dest, mid, "0.5")
+        assert with_fee > without  # half an XLM of fee is visible in the number
+
+    def test_zero_mid_is_rejected_instead_of_dividing(self):
+        with pytest.raises(QuoteError):
+            corridor_cost_bps("50", "33", Decimal("0"))
+
+    def test_the_mid_orientation_is_the_quoted_rate_not_its_inverse(self):
+        # A corridor that trades 50 XLM for 33.3493717 tBRL has rate 0.666987 tBRL/XLM;
+        # treating the mid as XLM per tBRL would report a 12,000 bps corridor.
+        assert corridor_cost_bps("50", "33.3493717", Decimal("0.666987")) == 0
+
+
+class TestOracleFreshness:
+    def test_age_and_staleness_follow_the_payload_timestamp(self):
+        price = Price(symbol="BRL", value=Decimal("0.1753"), timestamp=1_796_561_400, decimals=14, feed="fx")
+        assert price.age_seconds(now=1_796_561_700) == 300
+        assert not price.is_stale(max_age_s=900, now=1_796_561_700)
+        assert price.is_stale(max_age_s=900, now=1_796_563_000)
+
+    def test_a_future_timestamp_never_reports_negative_age(self):
+        price = Price(symbol="BRL", value=Decimal("1"), timestamp=2_000_000_000, decimals=14, feed="fx")
+        assert price.age_seconds(now=1_999_999_900) == 0
+
+
+class TestLedgerTime:
+    def test_horizon_closed_at_is_parsed_as_utc(self):
+        assert parse_closed_at("2026-12-06T22:00:00Z") == 1_796_594_400
 
 
 class TestEscrowPredicates:
@@ -184,6 +227,95 @@ class TestCliParsing:
         args = build_parser().parse_args(["escrow", "create", "100", "--deadline", "60"])
         assert args.escrow_command == "create"
         assert args.deadline == 60
+
+    def test_send_accepts_a_pinned_destination_minimum(self):
+        args = build_parser().parse_args(["send", "50", "--dest-min", "33.18", "--memo", "salary"])
+        assert args.dest_min == "33.18"
+        assert args.memo == "salary"
+        assert build_parser().parse_args(["send", "50"]).dest_min is None
+
+
+class TestGuards:
+    def test_bootstrap_refuses_to_overwrite_state_without_force(self, tmp_path):
+        from corridorkit.harness import Corridor
+
+        state = tmp_path / "state.json"
+        state.write_text("{}")
+        with pytest.raises(CorridorKitError, match="--force"):
+            Corridor.bootstrap(network=TESTNET, state_path=state)
+
+    def test_escrow_refuses_a_negative_deadline(self, tmp_path):
+        from corridorkit.harness import Corridor
+
+        corridor = Corridor(
+            CorridorState(
+                network="testnet",
+                asset={"code": "tBRL", "issuer": "G" + "E" * 55, "peg": "BRL", "feed": "fx"},
+                accounts={"sender": {"public_key": "G1", "secret": "S1"}},
+                receipts_path=str(tmp_path / "r.jsonl"),
+            )
+        )
+        with pytest.raises(CorridorKitError, match="deadline_seconds"):
+            corridor.escrow("5", deadline_seconds=-1)
+
+    def test_public_bootstrap_is_refused_before_any_network_call(self, tmp_path, capsys):
+        from corridorkit.cli import main
+
+        code = main(["bootstrap", "--network", "public", "--state", str(tmp_path / "s.json")])
+        assert code == 2
+        assert "Friendbot" in capsys.readouterr().err
+
+
+class TestStateErrors:
+    def test_missing_state_file_points_at_bootstrap(self, tmp_path):
+        from corridorkit.harness import CorridorState as State
+
+        with pytest.raises(CorridorKitError, match="bootstrap"):
+            State.load(tmp_path / "nope.json")
+
+    def test_corrupt_state_file_is_a_corridor_error_not_a_traceback(self, tmp_path):
+        from corridorkit.harness import CorridorState as State
+
+        path = tmp_path / "state.json"
+        path.write_text("{not json")
+        with pytest.raises(CorridorKitError, match="not valid JSON"):
+            State.load(path)
+
+
+class TestTransactionLookup:
+    """A lost response must never turn a rejected payment into a reported success."""
+
+    @staticmethod
+    def _server(record):
+        class FakeTransaction:
+            def call(self):
+                return record
+
+        class FakeTransactions:
+            def transaction(self, _hash):
+                return FakeTransaction()
+
+        class FakeServer:
+            def transactions(self):
+                return FakeTransactions()
+
+        return FakeServer()
+
+    def test_a_failed_transaction_is_not_landed(self):
+        from corridorkit.chain import _find_transaction
+
+        server = self._server({"hash": "aa", "ledger": 5, "successful": False})
+        assert _find_transaction(server, "aa", "GSENDER") is None
+
+    def test_a_successful_transaction_is_recovered(self):
+        from corridorkit.chain import _find_transaction
+
+        server = self._server(
+            {"hash": "bb", "ledger": 6, "successful": True, "fee_charged": "100"}
+        )
+        found = _find_transaction(server, "bb", "GSENDER")
+        assert found is not None
+        assert (found.hash, found.ledger, found.fee_charged) == ("bb", 6, 100)
 
 
 class TestHorizonErrors:

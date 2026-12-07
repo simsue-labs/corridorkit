@@ -44,6 +44,7 @@ def main() -> int:
         liquidity="250000",
         state_path=STATE,
         receipts_path=RECEIPTS,
+        force=True,  # the demo owns its state file and replaces it on every run
     )
 
     banner("quote — what the recipient gets, and what the corridor costs")
@@ -51,7 +52,7 @@ def main() -> int:
     print(json.dumps(quote.to_dict(), indent=2))
 
     banner("send — path payment strict send, 50 XLM → tBRL")
-    payment = corridor.send("50", memo="payroll-042")
+    payment = corridor.send("50", memo="payroll-042", dest_min=quote.dest_min)
     print(f"tx {payment['tx_hash']}")
     print(f"recipient now holds {payment['recipient_balance']} {corridor.asset}")
 

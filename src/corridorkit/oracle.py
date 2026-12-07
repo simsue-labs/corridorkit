@@ -170,7 +170,14 @@ class ReflectorOracle:
 
     def _source(self):
         if self._account is None:
-            self._account = self._horizon.load_account(self.source_public_key)
+            try:
+                self._account = self._horizon.load_account(self.source_public_key)
+            except Exception as exc:  # noqa: BLE001 - a merged account must read as an oracle error
+                raise OracleError(
+                    f"cannot load the source account {self.source_public_key[:6]}… to simulate "
+                    f"the oracle call: {exc}",
+                    stage="source_account",
+                ) from exc
         return self._account
 
     def _simulate(self, feed: str, function: str, parameters: list):

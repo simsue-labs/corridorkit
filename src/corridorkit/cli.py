@@ -16,10 +16,10 @@ import argparse
 import json
 import sys
 import time
+from pathlib import Path
 
 from .config import get_network
-from .errors import CorridorKitError
-from .escrow import seconds_from_now
+from .errors import CorridorKitError, EscrowError
 from .harness import DEFAULT_STATE_PATH, Corridor
 from .receipts import ReceiptStore
 
@@ -56,6 +56,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     send = sub.add_parser("send", parents=[common], help="execute a quoted path payment")
     send.add_argument("amount", help="amount of XLM to send")
+    send.add_argument(
+        "--dest-min",
+        default=None,
+        help="minimum the recipient must receive (the `dest_min` a quote printed); "
+        "the payment fails if the book moved below it",
+    )
     send.add_argument("--memo", default=None)
 
     escrow = sub.add_parser("escrow", parents=[common], help="time-bound escrow operations")
@@ -96,7 +102,13 @@ def main(argv: list[str] | None = None) -> int:
 def _dispatch(args, parser) -> int:
     if args.command == "bootstrap":
         network = get_network(args.network)
-        receipts = args.receipts or str(DEFAULT_STATE_PATH).replace("state.json", "receipts.jsonl")
+        if network.name != "testnet":
+            raise CorridorKitError(
+                "bootstrap funds its four accounts from Friendbot, which exists on testnet "
+                "only; mainnet endpoints are configured for quoting, but a mainnet bootstrap "
+                "needs pre-funded accounts and is not supported yet"
+            )
+        receipts = args.receipts or str(Path(args.state).with_name("receipts.jsonl"))
         corridor = Corridor.bootstrap(
             network=network,
             code=args.code,
@@ -106,6 +118,7 @@ def _dispatch(args, parser) -> int:
             state_path=args.state,
             receipts_path=receipts,
             quiet=args.quiet,
+            force=args.force,
         )
         return _emit(args, _corridor_summary(corridor), _print_summary)
 
@@ -116,12 +129,18 @@ def _dispatch(args, parser) -> int:
         return _emit(args, quote.to_dict(), _print_quote)
 
     if args.command == "send":
-        result = corridor.send(args.amount, memo=args.memo)
+        result = corridor.send(args.amount, memo=args.memo, dest_min=args.dest_min)
         return _emit(args, result, _print_send)
 
     if args.command == "escrow":
         if args.escrow_command == "create":
-            release_at = seconds_from_now(args.release_in) if args.release_in else None
+            if args.release_in is not None and args.release_in < 0:
+                raise EscrowError("release-in cannot be negative; it is a delay in seconds")
+            if args.deadline is not None and args.deadline < 0:
+                raise EscrowError("deadline cannot be negative; use 0 for no refund window")
+            release_at = (
+                corridor.ledger_time() + args.release_in if args.release_in else None
+            )
             escrow = corridor.escrow(
                 args.amount, deadline_seconds=args.deadline, release_at=release_at, memo=args.memo
             )
@@ -140,7 +159,8 @@ def _dispatch(args, parser) -> int:
 
     if args.command == "receipts":
         store = ReceiptStore(corridor.state.receipts_path)
-        items = store.all()[-args.limit :]
+        everything = store.all()
+        items = everything[-args.limit :] if args.limit > 0 else everything
         return _emit(args, {"summary": store.summary(), "receipts": items}, _print_receipts)
 
     parser.error(f"unknown command {args.command}")
@@ -196,6 +216,8 @@ def _print_quote(payload: dict) -> None:
 
 def _print_send(payload: dict) -> None:
     _print_quote(payload["quote"])
+    source = "pinned from your quote" if payload.get("pinned") else "from the fresh quote"
+    print(f"min       {payload['dest_min']} ({source})")
     print(f"tx        {payload['tx_hash']}")
     print(f"explorer  {payload['explorer']}")
     print(f"recipient {payload['recipient_balance']}")

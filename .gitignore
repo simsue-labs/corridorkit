@@ -12,3 +12,4 @@ build/
 .venv/
 video/build/
 video/audio/
+review/
