@@ -231,3 +231,20 @@ payout — quote, order, sign, verify, status — and checks the deposit before 
 
 **Links:** repo, live demo and deck as above · `src/corridorkit/gaian.py` ·
 `corridorkit gaian selftest`
+
+## Passport description addendum (phone passkey, ~1 minute)
+
+The project page is already submitted to "Build your Bridge". If the Gaian track needs the
+same project, add this paragraph to the description — it only claims what is in the repo:
+
+> CorridorKit also drives the payout leg. `corridorkit gaian` implements Gaian's v2 flow —
+> quote → order → verify → status — over Stellar USDC (`chainId 148`); with `sourceAsset:
+> XLM` the deposit is a path payment, so XLM leaves the payer and the exact USDC arrives.
+> The transaction Gaian returns is parsed and refused unless the payer, deposit address,
+> amount, asset, `MEMO_TEXT` and expiry match the order — a client that signs whatever a
+> server sends is a blind signer, and every Stellar order pays into one shared deposit
+> address where only the memo says whose money it is. `corridorkit gaian selftest` runs the
+> whole flow offline against replayed payloads (no key, no money), and 43 offline tests
+> cover the HMAC recipe, the error map and the Stellar leg. `quote`/`order` need a
+> KYC-verified user, so the kit reports that gate (`gaian_kyc_required`) instead of
+> submitting anyone's KYC; `parseQr` and `exchange-rate` are the live calls.
