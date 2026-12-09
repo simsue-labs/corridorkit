@@ -245,7 +245,9 @@ What the kit adds to the API's happy path is the part the client is left holding
 **What is exercised, and what is not.** `corridorkit gaian selftest` runs the whole flow
 — quote, order, deposit check, signing, verification, status — offline against replayed
 payloads, so the machinery can be seen working in one command. `parseQr` and
-`exchange-rate` need no identity and are what `corridorkit gaian doctor` calls live.
+`exchange-rate` need no identity and are what `corridorkit gaian doctor` calls live:
+put the sandbox key in `.env` (`GAIAN_API_KEY`, `GAIAN_API_SECRET`; git-ignored) and run
+`scripts/gaian_smoke.sh`.
 `quote` and `order` sit behind Gaian's KYC gate, and this kit never submits KYC: an
 unverified user gets `403 USER_NOT_ELIGIBLE`, surfaced as `gaian_kyc_required`. That is a
 deliberate boundary — the documents and the identity are the account holder's, not a
