@@ -48,7 +48,7 @@ html, body { background: #e9edf3; font-family: var(--sans); color: var(--ink);
          break-after: page; page-break-after: always; }
 .sheet:last-child { break-after: auto; page-break-after: auto; }
 .content { position: absolute; left: 0.6in; right: 0.6in; top: 0.55in; bottom: 0.62in;
-           display: flex; flex-direction: column; }
+           display: flex; flex-direction: column; justify-content: center; }
 .eyebrow { font-family: var(--mono); font-size: 9.4pt; letter-spacing: .15em; text-transform: uppercase; color: var(--teal); }
 h1 { font-size: 46pt; line-height: 1; letter-spacing: -0.025em; font-weight: 650; margin: 9pt 0 0; }
 h2 { font-size: 25pt; line-height: 1.06; letter-spacing: -0.018em; font-weight: 650; margin: 5pt 0 0; }
@@ -59,7 +59,7 @@ p, li { font-size: 11pt; line-height: 1.4; color: #24303f; }
 .small { font-size: 8.9pt; line-height: 1.38; color: var(--soft); }
 .foot { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.28in; display: flex; justify-content: space-between;
         font-family: var(--mono); font-size: 8pt; color: #93a1b5; border-top: 1px solid var(--line); padding-top: 4.5pt; }
-.body { flex: 1; display: flex; gap: 0.34in; min-height: 0; margin-top: 13pt; }
+.body { flex: 0 1 auto; display: flex; gap: 0.34in; min-height: 0; margin-top: 13pt; }
 .col { flex: 1; min-width: 0; }
 ul { list-style: none; }
 ul li { padding-left: 12pt; position: relative; margin-bottom: 6pt; }
