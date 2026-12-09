@@ -20,7 +20,12 @@ corridorkit doctor                   # score the corridor
 ```
 
 Live demo, receipts and video: **https://simsue-labs.github.io/corridorkit/**
-Pitch deck (PDF, 10 slides): **https://simsue-labs.github.io/corridorkit/pitch-deck.pdf**
+Pitch deck (PDF, 11 slides): **https://simsue-labs.github.io/corridorkit/pitch-deck.pdf**
+
+A corridor ends with someone being paid in their own currency. `corridorkit gaian` drives
+that half too — Gaian's `quote → order → verify → status` over Stellar USDC, paid in XLM
+with a path payment — and checks the transaction before it signs it. See
+[the payout rail](#the-payout-rail-gaian).
 
 ---
 
@@ -30,9 +35,11 @@ Pitch deck (PDF, 10 slides): **https://simsue-labs.github.io/corridorkit/pitch-d
    the page asks Horizon for the demo maker's offer and prints the live rate (no install).
 2. `docs/receipts.json` → 12 receipts with tx hash, ledger and explorer link. Follow one
    hash (`7897d78f…c4570e`) → a real `path_payment_strict_send` on testnet.
-3. `python -m pip install -e . && PYTHONPATH=src python3 -m pytest -q` → 45 passed,
-   4 skipped (the network tests are opt-in). The testnet integration suite is
+3. `python -m pip install -e . && PYTHONPATH=src python3 -m pytest -q` → 88 passed,
+   8 skipped (the network tests are opt-in). The testnet integration suite is
    `CORRIDORKIT_TESTNET=1 PYTHONPATH=src python3 -m pytest -q tests/test_testnet_integration.py`.
+4. `PYTHONPATH=src python3 -m corridorkit.cli gaian selftest` → the Gaian payout flow
+   (quote → order → deposit check → sign → verify → status) runs in one command, offline.
 
 Common snags: `quote_error` means no path — the testnet maker's offer was taken; run
 `corridorkit bootstrap --peg BRL` again. `stale_price` means the Reflector feed you read is
@@ -198,6 +205,52 @@ combining two of them. Bolting on a second project the SDK does not rely on woul
 the demo, not the tool; [Trustless Work as a second escrow backend](docs/pitch-deck.html)
 is on the roadmap, where it can be done properly.
 
+## The payout rail: Gaian
+
+A corridor is only half a remittance: someone still has to hand the money to the
+beneficiary in their own currency. [`corridorkit/gaian.py`](src/corridorkit/gaian.py)
+drives that half through [Gaian's v2 API](https://developer.gaian.network/v2/introduction) —
+`quote → order → verify → status` — and joins it to the corridor at the settlement point:
+
+```
+corridorkit quote 50                     # what the corridor costs, in bps vs the oracle mid
+corridorkit gaian rates --country VN     # what 1 USDC pays out, indicatively
+corridorkit gaian qr <vietqr string>     # who the beneficiary is
+export GAIAN_API_KEY=… GAIAN_API_SECRET=…
+corridorkit gaian quote --qr <string> --amount 250000 --user usr_… --from G…
+corridorkit gaian order --quote qt_… --xlm      # Gaian returns the Stellar XDR + memo
+corridorkit gaian pay   --order ord_…           # check it, sign it, broadcast, verify, poll
+```
+
+On Stellar Gaian settles in USDC (`chainId` 148). With `sourceAsset: "XLM"` the order's
+transaction is a **path payment**: the payer spends XLM, the exact USDC arrives, and the
+payer needs no USDC balance. That is the same rail `corridorkit send` already prices, so a
+quote and a payout can be compared in one place.
+
+What the kit adds to the API's happy path is the part the client is left holding:
+
+* **A signature that can be checked byte for byte.** `apiKey + METHOD + path + query +
+  canonicalBody + timestamp`, HMAC-SHA256, base64url **with** the `=` padding the gateway
+  requires; the canonical body is sorted and compact, and the body that is signed is the
+  body that is sent.
+* **A deposit checked before the key is used.** Gaian sends the transaction to sign, and a
+  client that signs whatever a server sends is a blind signer. `gaian pay` parses the XDR
+  and refuses it unless the payer, the deposit address, the amount, the asset, the memo
+  and the order's expiry all match — the memo especially, because every Stellar order pays
+  into one shared address and only the memo says whose money it is.
+* **Errors you can branch on.** `gaian_auth`, `gaian_kyc_required`, `gaian_conflict`
+  (quote expired or consumed), `gaian_not_found`, `gaian_rate_limited`, and a receipt for
+  the settlement itself (`gaian_deposit`, with the transaction hash).
+
+**What is exercised, and what is not.** `corridorkit gaian selftest` runs the whole flow
+— quote, order, deposit check, signing, verification, status — offline against replayed
+payloads, so the machinery can be seen working in one command. `parseQr` and
+`exchange-rate` need no identity and are what `corridorkit gaian doctor` calls live.
+`quote` and `order` sit behind Gaian's KYC gate, and this kit never submits KYC: an
+unverified user gets `403 USER_NOT_ELIGIBLE`, surfaced as `gaian_kyc_required`. That is a
+deliberate boundary — the documents and the identity are the account holder's, not a
+tool's — and it is why the live payout has not been run end to end here.
+
 ## CLI
 
 | Command | What it does |
@@ -210,6 +263,9 @@ is on the roadmap, where it can be done properly.
 | `escrow list` | claimable balances for the recipient |
 | `doctor` | scorecard for the corridor |
 | `receipts` | the receipt log |
+| `gaian doctor` / `selftest` | live checks for the payout rail / the whole flow replayed offline |
+| `gaian rates` / `qr` / `user` | indicative rates, QR decoding, market access |
+| `gaian quote` → `order` → `pay` | price a payout, get the Stellar transaction, check + sign + broadcast + verify + poll |
 
 Add `--json` to any command for machine-readable output; errors are
 `{"error": "<code>", "message": "…"}` with codes such as `stale_price`, `quote_error`,
@@ -218,8 +274,9 @@ Add `--json` to any command for machine-readable output; errors are
 ## Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest -q                    # 45 offline tests, no network
+PYTHONPATH=src python3 -m pytest -q                    # 88 offline tests, no network
 CORRIDORKIT_TESTNET=1 PYTHONPATH=src python3 -m pytest -q tests/test_testnet_integration.py
+CORRIDORKIT_GAIAN=1 PYTHONPATH=src python3 -m pytest -q tests/test_gaian_live.py
 ```
 
 The offline suite covers amount precision, asset parsing, maker pricing, the all-in
@@ -227,7 +284,11 @@ The offline suite covers amount precision, asset parsing, maker pricing, the all
 predicates, Horizon error mapping, transaction recovery (a failed transaction is never
 reported as landed), ledger-time parsing, receipt storage, state permissions and guards,
 and — against a real captured wire payload — Reflector's `Option<PriceData>` decoding and
-freshness rules. The integration suite runs the full corridor on testnet: routes, prices
+freshness rules. The Gaian suite recomputes the HMAC by hand from the published recipe,
+checks the canonical body, maps every documented error (including a `200` that carries
+`success: false`), drives quote → order → verify → status through a scripted transport,
+and proves the Stellar leg refuses a wrong payer, destination, amount, asset, memo or an
+expired order. The integration suite runs the full corridor on testnet: routes, prices
 within tolerance, moves value, claims, proves the refund window is closed before its
 deadline, and asserts `doctor` is healthy.
 
@@ -263,6 +324,13 @@ deadline, and asserts `doctor` is healthy.
   dispute logic — just time.
 * Mainnet endpoints and Reflector feeds are configured in `corridorkit/config.py`; the
   tool defaults to testnet on purpose.
+* The Gaian client keeps its credentials in `GAIAN_API_KEY` / `GAIAN_API_SECRET` (sandbox
+  by default, `GAIAN_ENVIRONMENT=production` to switch). No secret is written to the state
+  file or a receipt: a receipt carries the order id and the transaction hash, not the key.
+* Gaian's sandbox Stellar deposit has not been broadcast from this kit yet, because
+  `quote`/`order` need a KYC-verified user and this kit does not submit KYC. `gaian pay`
+  is complete and offline-tested; it is the live leg that waits for an account holder's
+  own KYC.
 
 ## License
 

@@ -47,3 +47,39 @@ class StalePriceError(OracleError):
 
 class EscrowError(CorridorKitError):
     code = "escrow_error"
+
+
+class GaianError(CorridorKitError):
+    """A Gaian API call that did not do what was asked."""
+
+    code = "gaian_error"
+
+
+class GaianNotConfigured(GaianError):
+    code = "gaian_not_configured"
+
+
+class GaianAuthError(GaianError):
+    """401: the key, the signature or the timestamp was refused."""
+
+    code = "gaian_auth"
+
+
+class GaianKycError(GaianError):
+    """403 USER_NOT_ELIGIBLE: the identity behind this user has not passed KYC."""
+
+    code = "gaian_kyc_required"
+
+
+class GaianConflictError(GaianError):
+    """409: the quote expired or was already consumed, or the order cannot move."""
+
+    code = "gaian_conflict"
+
+
+class GaianNotFoundError(GaianError):
+    code = "gaian_not_found"
+
+
+class GaianRateLimited(GaianError):
+    code = "gaian_rate_limited"

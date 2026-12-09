@@ -120,6 +120,56 @@ def submit(
     raise NetworkError(f"Horizon unreachable: {last_error}", stage="submit")
 
 
+def submit_signed(
+    network: Network,
+    envelope,
+    *,
+    expected_hash: str | None = None,
+    source: str | None = None,
+    tries: int = 4,
+) -> Submitted:
+    """Submit an envelope somebody else built and we only signed.
+
+    Gaian hands over the exact deposit transaction (destination, amount and
+    ``MEMO_TEXT`` already inside it), so this path never builds or re-signs: it
+    sends that envelope, and if the response is lost it looks the transaction up
+    by hash before sending it again. One envelope, one hash, one payment.
+    """
+    server = horizon(network)
+    tx_hash = expected_hash or envelope.hash_hex()
+    signer = source or _payer_of(envelope)
+    last_error: Exception | None = None
+    for attempt in range(tries):
+        try:
+            response = server.submit_transaction(envelope)
+            return Submitted(
+                hash=response["hash"],
+                ledger=response.get("ledger"),
+                source=signer,
+                fee_charged=int(response.get("fee_charged") or 0) or None,
+            )
+        except BadRequestError as exc:
+            landed = _find_transaction(server, tx_hash, signer)
+            if landed is not None:
+                return landed
+            raise NetworkError(_describe_bad_request(exc), stage="submit") from exc
+        except (HorizonConnectionError, OSError) as exc:
+            last_error = exc
+            landed = _find_transaction(server, tx_hash, signer)
+            if landed is not None:
+                return landed
+            if attempt < tries - 1:
+                time.sleep(2)
+                continue
+    raise NetworkError(f"Horizon unreachable: {last_error}", stage="submit")
+
+
+def _payer_of(envelope) -> str:
+    transaction = getattr(envelope, "transaction", envelope)
+    source = getattr(transaction, "source", None)
+    return getattr(source, "account_id", None) or str(source or "")
+
+
 def _find_transaction(server: Server, tx_hash: str, source: str) -> Submitted | None:
     """Did a transaction whose response we never saw actually land?
 

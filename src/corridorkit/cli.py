@@ -20,6 +20,9 @@ from pathlib import Path
 
 from .config import get_network
 from .errors import CorridorKitError, EscrowError
+from .gaian import STELLAR_CHAIN_ID, GaianClient
+from .gaian import doctor as gaian_doctor
+from .gaian import selftest as gaian_selftest
 from .harness import DEFAULT_STATE_PATH, Corridor
 from .receipts import ReceiptStore
 
@@ -83,6 +86,63 @@ def build_parser() -> argparse.ArgumentParser:
     receipts = sub.add_parser("receipts", parents=[common], help="show the corridor's receipt log")
     receipts.add_argument("--limit", type=int, default=20)
 
+    # -- Gaian payout rail ------------------------------------------------
+    gaian = sub.add_parser(
+        "gaian",
+        parents=[common],
+        help="the Gaian stablecoin → local-currency payout rail (quote → order → verify → status)",
+    )
+    gaian_sub = gaian.add_subparsers(dest="gaian_command", required=True)
+
+    gaian_sub.add_parser("doctor", parents=[common], help="check credentials, signing, QR decoding and the KYC gate")
+
+    gaian_sub.add_parser(
+        "selftest",
+        parents=[common],
+        help="run quote → order → sign → verify → status offline against replayed payloads (no key)",
+    )
+
+    gaian_rates = gaian_sub.add_parser("rates", parents=[common], help="indicative fiat-per-USDC rates")
+    gaian_rates.add_argument("--country", default=None, help="ISO 3166-1 alpha-2 (VN, PH, BR, …)")
+    gaian_rates.add_argument("--settlement", default=None, help="settlement token (default USDC)")
+
+    gaian_qr = gaian_sub.add_parser("qr", parents=[common], help="decode a payment QR (VietQR, PIX, …)")
+    gaian_qr.add_argument("qr", help="the QR string")
+    gaian_qr.add_argument("--country", default=None)
+    gaian_qr.add_argument("--user", default=None, help="userId")
+    gaian_qr.add_argument("--email", default=None)
+
+    gaian_user = gaian_sub.add_parser("user", parents=[common], help="create a user and read its market access")
+    gaian_user.add_argument("--id", default=None, help="an existing userId; omit to create one")
+
+    gaian_quote = gaian_sub.add_parser("quote", parents=[common], help="price a payout (needs a KYC-verified user)")
+    gaian_quote.add_argument("--qr", required=True)
+    gaian_quote.add_argument("--amount", required=True, help="amount the beneficiary receives, in fiat")
+    gaian_quote.add_argument("--user", default=None, help="userId")
+    gaian_quote.add_argument("--email", default=None)
+    gaian_quote.add_argument("--country", default=None)
+    gaian_quote.add_argument("--chain", type=int, default=STELLAR_CHAIN_ID)
+    gaian_quote.add_argument("--settlement", default="USDC")
+    gaian_quote.add_argument("--from", dest="from_address", default=None, help="payer Stellar account (G…)")
+
+    gaian_order = gaian_sub.add_parser("order", parents=[common], help="consume a quote; returns the Stellar XDR to sign")
+    gaian_order.add_argument("--quote", required=True)
+    gaian_order.add_argument("--xlm", action="store_true", help="pay in XLM (path payment, exact USDC delivered)")
+
+    gaian_verify = gaian_sub.add_parser("verify", parents=[common], help="submit the broadcast hash to Gaian")
+    gaian_verify.add_argument("--order", required=True)
+    gaian_verify.add_argument("--tx", required=True, help="the Stellar transaction hash")
+
+    gaian_status = gaian_sub.add_parser("status", parents=[common], help="order status (optionally until terminal)")
+    gaian_status.add_argument("--order", required=True)
+    gaian_status.add_argument("--wait", type=float, default=0, help="poll up to N seconds")
+
+    gaian_pay = gaian_sub.add_parser(
+        "pay", parents=[common], help="sign + broadcast the order's XDR from the corridor sender, verify, poll"
+    )
+    gaian_pay.add_argument("--order", required=True)
+    gaian_pay.add_argument("--wait", type=float, default=120, help="poll up to N seconds after verify")
+
     return parser
 
 
@@ -90,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command == "gaian":
+            return _dispatch_gaian(args)
         return _dispatch(args, parser)
     except CorridorKitError as exc:
         if args.json:
@@ -164,6 +226,79 @@ def _dispatch(args, parser) -> int:
         return _emit(args, {"summary": store.summary(), "receipts": items}, _print_receipts)
 
     parser.error(f"unknown command {args.command}")
+
+
+def _dispatch_gaian(args) -> int:
+    client = GaianClient.from_env()
+
+    if args.gaian_command == "doctor":
+        report = gaian_doctor(client)
+        _emit(args, report, _print_gaian_doctor)
+        return 0 if report["ok"] else 2
+
+    if args.gaian_command == "selftest":
+        report = gaian_selftest()
+        _emit(args, report, _print_gaian_selftest)
+        return 0 if report["ok"] else 2
+
+    if args.gaian_command == "rates":
+        rates = client.exchange_rates(country=args.country, settlement_currency=args.settlement)
+        return _emit(args, {"rates": rates}, _print_gaian_rates)
+
+    if args.gaian_command == "qr":
+        info = client.parse_qr(args.qr, country=args.country, user_id=args.user, email=args.email)
+        return _emit(args, info, _print_gaian_qr)
+
+    if args.gaian_command == "user":
+        if args.id:
+            payload = {"userId": args.id, "markets": client.market_access(args.id)}
+        else:
+            user = client.create_user()
+            user_id = user.get("userId")
+            payload = {**user, "markets": client.market_access(user_id)} if user_id else user
+        return _emit(args, payload, _print_gaian_user)
+
+    if args.gaian_command == "quote":
+        quote = client.create_quote(
+            qr_string=args.qr,
+            amount=args.amount,
+            user_id=args.user,
+            email=args.email,
+            country=args.country,
+            chain_id=args.chain,
+            settlement_currency=args.settlement,
+            from_address=args.from_address,
+        )
+        return _emit(args, quote.to_dict(), _print_gaian_quote)
+
+    if args.gaian_command == "order":
+        order = client.place_order(args.quote, source_asset="XLM" if args.xlm else None)
+        return _emit(args, order.to_dict(), _print_gaian_order)
+
+    if args.gaian_command == "verify":
+        verification = client.verify_order(args.order, args.tx)
+        return _emit(args, verification, _print_gaian_verify)
+
+    if args.gaian_command == "status":
+        if args.wait and args.wait > 0:
+            order = client.wait_for_settlement(args.order, timeout_s=args.wait)
+        else:
+            order = client.order_status(args.order)
+        return _emit(args, order.to_dict(), _print_gaian_status)
+
+    if args.gaian_command == "pay":
+        corridor = Corridor.load(args.state)
+        order = client.order_status(args.order)
+        result = client.pay(
+            order,
+            network=corridor.network,
+            keypair=corridor.keypair("sender"),
+            store=corridor.store,
+            timeout_s=args.wait,
+        )
+        return _emit(args, result, _print_gaian_pay)
+
+    raise CorridorKitError(f"unknown gaian command {args.gaian_command}")
 
 
 # -- rendering ----------------------------------------------------------
@@ -253,6 +388,112 @@ def _print_doctor(payload: dict) -> None:
         mark = "ok  " if check["ok"] else "FAIL"
         print(f"  [{mark}] {check['name']:<26} {check['detail']}")
     print(f"result    {'healthy' if payload['ok'] else 'needs attention'}")
+
+
+def _print_gaian_doctor(payload: dict) -> None:
+    print(f"gaian     {payload['base_url']}")
+    for check in payload["checks"]:
+        mark = "ok  " if check["ok"] else "FAIL"
+        print(f"  [{mark}] {check['name']:<18} {check['detail']}")
+    print(f"result    {'ready' if payload['ok'] else 'not ready'}")
+
+
+def _print_gaian_selftest(payload: dict) -> None:
+    for step in payload["steps"]:
+        mark = "ok  " if step["ok"] else "FAIL"
+        print(f"  [{mark}] {step['name']:<14} {step['detail']}")
+    print(f"result    {'the whole flow runs' if payload['ok'] else 'a step failed'} (offline, no key, no money)")
+
+
+def _print_gaian_rates(payload: dict) -> None:
+    if not payload["rates"]:
+        print("no quotable corridor right now")
+        return
+    print(f"{'country':<8}{'fiat':<6}{'settle':<8}{'rate':>14}  captured")
+    for rate in payload["rates"]:
+        print(
+            f"{rate.get('country', ''):<8}{rate.get('fiatCurrency', ''):<6}"
+            f"{rate.get('settlementCurrency', ''):<8}{rate.get('exchangeRate', ''):>14}  "
+            f"{rate.get('capturedAt', '')}"
+        )
+    print("indicative only — Create Quote is the binding number")
+
+
+def _print_gaian_qr(payload: dict) -> None:
+    print(f"provider  {payload.get('qrProvider')} ({payload.get('country')})")
+    print(f"bank bin  {payload.get('bankBin')}")
+    print(f"account   {payload.get('accountNumber')}")
+    if payload.get("beneficiaryName"):
+        print(f"name      {payload['beneficiaryName']}")
+    if payload.get("amount"):
+        print(f"amount    {payload.get('amount')} {payload.get('currency', '')}")
+    if payload.get("purpose"):
+        print(f"purpose   {payload['purpose']}")
+
+
+def _print_gaian_user(payload: dict) -> None:
+    print(f"user      {payload.get('userId')}")
+    if payload.get("kycStatus"):
+        print(f"kyc       {payload['kycStatus']}")
+    markets = payload.get("markets") or {}
+    if markets:
+        opened = [code for code, value in markets.items() if (value or {}).get("status") == "APPROVED"]
+        print(f"markets   {len(opened)} approved of {len(markets)} — {', '.join(opened) or 'none'}")
+        for code, value in markets.items():
+            status = (value or {}).get("status", "?")
+            if status != "NOT_STARTED":
+                print(f"  {code}  {status}")
+
+
+def _print_gaian_quote(payload: dict) -> None:
+    print(f"quote     {payload['quote_id']}  ({payload['fiat_amount']} {payload['fiat_currency']} → "
+          f"{payload['settlement_amount']} {payload['settlement_currency']})")
+    print(f"rate      {payload['exchange_rate']} {payload['fiat_currency']} per {payload['settlement_currency']}")
+    print(f"fee       ${payload['protocol_fee_usd']} (floor ${payload['minimum_fee_usd']})")
+    left = payload.get("seconds_left")
+    print(f"expires   {payload['expires_at']}" + (f"  ({left:.0f}s left)" if left is not None else ""))
+    beneficiary = payload.get("beneficiary") or {}
+    print(f"payee     {beneficiary.get('name') or '(no name)'} · {beneficiary.get('provider')} "
+          f"{beneficiary.get('country')} · {beneficiary.get('account')}")
+
+
+def _print_gaian_order(payload: dict) -> None:
+    print(f"order     {payload['order_id']}  {payload['status_label']}")
+    print(f"deposit   {payload['deposit_address']}")
+    print(f"memo      {payload['memo']}")
+    print(f"amount    {payload['settlement_amount']} {payload['settlement_currency']}" +
+          (f"  (pay {payload['send_max']} XLM at most)" if payload.get("send_max") else ""))
+    print(f"expires   {payload['expires_at']}")
+    print("next      sign the returned XDR and broadcast it, then `corridorkit gaian verify`")
+
+
+def _print_gaian_verify(payload: dict) -> None:
+    status = payload.get("status")
+    label = payload.get("statusLabel") or payload.get("status_label")
+    print(f"verify    {status} ({label})")
+    if payload.get("reasonCode"):
+        print(f"reason    {payload['reasonCode']}")
+    if status == 0:
+        print("note      not seen on chain yet (propagation lag) — resubmit the same hash")
+    elif status == 1:
+        print("note      verified; the payout is queued for settlement")
+    elif status == 2:
+        print("note      the transaction was found but rejected (amount, recipient or memo)")
+
+
+def _print_gaian_status(payload: dict) -> None:
+    print(f"order     {payload['order_id']}  {payload['status']} {payload['status_label']}")
+    if payload.get("settlement_amount"):
+        print(f"amount    {payload['settlement_amount']} {payload['settlement_currency']}")
+    print(f"terminal  {'yes' if payload.get('terminal') else 'no'}")
+
+
+def _print_gaian_pay(payload: dict) -> None:
+    print(f"order     {payload['order']['order_id']}")
+    print(f"tx        {payload['tx_hash']}")
+    print(f"explorer  {payload['explorer']}")
+    _print_gaian_verify(payload.get("verification") or {})
+    _print_gaian_status(payload["status"])
 
 
 def _print_receipts(payload: dict) -> None:

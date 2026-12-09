@@ -145,11 +145,16 @@
       escrow — and prices the result against the Reflector SEP-40 oracle, so the corridor reports
       what it costs in basis points instead of hoping the rate was fine.
     </p>
+    <p class="lede" style="margin-top:14px; font-size:0.95em">
+      Then the other half: <span class="mono">corridorkit gaian</span> drives Gaian's
+      stablecoin → local-currency payout on the same rail — quote, order, sign, verify, status —
+      and checks the returned Stellar transaction before it signs it.
+    </p>
     <div class="actions">
       <a class="btn primary" href="https://github.com/simsue-labs/corridorkit">Read the code</a>
       <a class="btn" href="#video">Watch the run</a>
       <a class="btn" href="#proof">See 12 on-chain receipts</a>
-      <a class="btn" href="pitch-deck.pdf">Pitch deck (10 slides)</a>
+      <a class="btn" href="pitch-deck.pdf">Pitch deck (11 slides)</a>
     </div>
   </section>
 
@@ -264,6 +269,30 @@ net fee   0.00001 XLM
     <p class="note" style="margin-top:14px">Narration over the real terminal output and the receipts above. No mock data: every hash in this page is on the Stellar testnet ledger.</p>
   </section>
 
+  <section id="payout">
+    <h2>The payout leg: Gaian</h2>
+    <p>A corridor is half a remittance; someone still has to be paid in their own currency.
+      <span class="mono">corridorkit gaian</span> drives Gaian's v2 flow — <span class="mono">quote → order → verify → status</span> —
+      over Stellar USDC (<span class="mono">chainId 148</span>). With <span class="mono">sourceAsset: XLM</span> the deposit is a
+      <b>path payment</b>: XLM leaves the payer, the exact USDC arrives, no USDC balance needed.</p>
+    <div class="term" style="margin-top:16px"><span class="c">$ corridorkit gaian selftest</span>            <span class="c">whole flow, offline, no key, no money</span>
+  [ok  ] rates          1 corridor(s) quoted
+  [ok  ] parse_qr       VIETQR VN bank 970407
+  [ok  ] quote          250000 VND for 10.250000 USDC at 24390.24 (Gaian fee $0.10, min $0.50)
+  [ok  ] order          ord_selftest · deposit GCOO54… · memo 3f9a2c5b7d1e
+  [ok  ] sign_deposit   signed after checking destination, amount, asset and memo
+  [ok  ] hmac           signature recomputed independently (44 chars, padding kept)
+  [ok  ] verify         Gaian answers 1 verified
+  [ok  ] status         order completed (terminal=True)</div>
+    <p class="note" style="margin-top:14px">Gaian sends the Stellar transaction; we parse it and refuse it unless payer,
+      deposit address, amount, asset, <span class="mono">MEMO_TEXT</span> and expiry all match the order — every Stellar order pays into one
+      shared address, and the memo is the only thing saying whose money it is.</p>
+    <p class="note" style="margin-top:10px">Where it stops, on purpose: <span class="mono">quote</span>/<span class="mono">order</span> need a
+      KYC-verified user, and this kit does not submit KYC — the documents and the identity are the account holder's decision, not a
+      tool's. An unverified user gets <span class="mono">403 USER_NOT_ELIGIBLE</span> (<span class="mono">gaian_kyc_required</span>);
+      <span class="mono">parseQr</span> and <span class="mono">exchange-rate</span> are the calls that run live.</p>
+  </section>
+
   <section>
     <h2>CLI</h2>
     <div style="overflow-x:auto">
@@ -277,6 +306,8 @@ net fee   0.00001 XLM
           <tr><td>corridorkit escrow claim ID · reclaim ID</td><td>either side settles, when the ledger says so</td></tr>
           <tr><td>corridorkit doctor</td><td>score the corridor: routing, pricing, freshness, depth</td></tr>
           <tr><td>corridorkit receipts</td><td>the full receipt log</td></tr>
+          <tr><td>corridorkit gaian doctor · selftest</td><td>live checks for the payout rail · the whole flow replayed offline</td></tr>
+          <tr><td>corridorkit gaian quote … → order → pay</td><td>price a payout, get the Stellar XDR, check it, sign it, verify, poll</td></tr>
         </tbody>
       </table>
     </div>

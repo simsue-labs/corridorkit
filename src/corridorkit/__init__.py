@@ -10,6 +10,7 @@ receipt you can show a judge, a partner, or an auditor.
 from .assets import CorridorAsset
 from .config import MAINNET, TESTNET, Network
 from .escrow import Escrow, build_predicates, claim_escrow, create_escrow, reclaim_escrow
+from .gaian import GaianClient, GaianOrder, GaianQuote, settle_order
 from .harness import Corridor, CorridorState
 from .oracle import Price, ReflectorOracle
 from .quote import Quote, quote_corridor
@@ -22,6 +23,9 @@ __all__ = [
     "CorridorAsset",
     "CorridorState",
     "Escrow",
+    "GaianClient",
+    "GaianOrder",
+    "GaianQuote",
     "MAINNET",
     "Network",
     "Price",
@@ -35,4 +39,5 @@ __all__ = [
     "create_escrow",
     "quote_corridor",
     "reclaim_escrow",
+    "settle_order",
 ]

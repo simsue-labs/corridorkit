@@ -10,7 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Simsue Labs" }]
-keywords = ["stellar", "soroban", "remittances", "path-payment", "claimable-balance", "reflector"]
+keywords = [
+    "stellar", "soroban", "remittances", "path-payment", "claimable-balance", "reflector", "gaian", "vietqr",
+]
 dependencies = ["stellar-sdk>=17.0,<18"]
 
 [project.optional-dependencies]
@@ -27,7 +29,10 @@ packages = ["src/corridorkit"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["testnet: hits Stellar testnet (set CORRIDORKIT_TESTNET=1 to run)"]
+markers = [
+    "testnet: hits Stellar testnet (set CORRIDORKIT_TESTNET=1 to run)",
+    "gaian: hits the Gaian sandbox (set CORRIDORKIT_GAIAN=1 and the API key to run)",
+]
 
 [tool.ruff]
 line-length = 110

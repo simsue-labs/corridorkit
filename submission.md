@@ -18,8 +18,11 @@ Registration **Nov 30 – Dec 7, 2026** · Build **12-08 ~ 12-20** · Judging 12
 | GitHub `simsue-labs` connected on Passport | user's phone | ✅ 12-07 19:03 KST |
 | Join the hackathon on Passport (+50 points) | user's phone | ✅ 12-07 19:03 KST |
 | Project built, tested, pushed, deployed, filmed | CorridorKit | ✅ `simsue-labs/corridorkit` |
-| Pitch deck (10 slides, judge-facing) | CorridorKit | ✅ `docs/pitch-deck.pdf` (12-09) |
+| Pitch deck (11 slides, judge-facing) | CorridorKit | ✅ `docs/pitch-deck.pdf` (12-09) |
 | Link the repo on Passport / submit | user's phone (passkey session) | ✅ submitted 12-08 22:51 KST (Simsue · Build your Bridge) |
+| Gaian payout rail (`gaian.py`, CLI, selftest) | CorridorKit | ✅ built + 43 offline tests (12-09) |
+| Fystack & Gaian track entry | CorridorKit | ⏳ copy ready below; submit when the phone session is open |
+| Gaian API key (sandbox) | user's phone → env | ⏳ account created on 12-09; key not yet in the workspace |
 
 ## Eligibility — done
 
@@ -106,7 +109,7 @@ corridor in one command.
 > after its 60-second window closed `84606904…0a7731`. Twelve receipted transactions in
 > `docs/receipts.json`, every hash on the public ledger, plus a 103-second demo video.
 >
-> **Engineering.** Python 3.11+ and `stellar-sdk` 17, MIT, no Rust. 45 offline tests (amount
+> **Engineering.** Python 3.11+ and `stellar-sdk` 17, MIT, no Rust. 88 offline tests (amount
 > precision, predicates, the all-in bps arithmetic, oracle wire decoding against a captured
 > payload, freshness rules, Horizon error mapping, transaction recovery, state guards) and
 > a testnet integration suite that proves routing, pricing, value transfer, the early-reclaim
@@ -129,7 +132,7 @@ corridor in one command.
 **Links:**
 - Repo: https://github.com/simsue-labs/corridorkit
 - Live demo: https://simsue-labs.github.io/corridorkit/
-- Pitch deck (10 slides, PDF): https://simsue-labs.github.io/corridorkit/pitch-deck.pdf
+- Pitch deck (11 slides, PDF): https://simsue-labs.github.io/corridorkit/pitch-deck.pdf
 - Video (103 s): https://simsue-labs.github.io/corridorkit/demo.mp4
 - Contact: simsue1234@gmail.com
 
@@ -139,8 +142,10 @@ corridor in one command.
    hashes, and a Python-API example.
 2. `docs/receipts.json` → 12 receipts with `tx_hash` and explorer links.
 3. Follow one hash (`7897d78f…c4570e`) → a real `path_payment_strict_send` on testnet.
-4. `PYTHONPATH=src python3 -m pytest -q` → 45 passed, 4 skipped (network tests are opt-in).
-5. Watch the 103 s video → bootstrap, quote, pay, claim, refund, doctor, all real.
+4. `PYTHONPATH=src python3 -m pytest -q` → 88 passed, 8 skipped (network tests are opt-in).
+5. `PYTHONPATH=src python3 -m corridorkit.cli gaian selftest` → the Gaian payout flow
+   (quote → order → deposit check → sign → verify → status) runs offline in one command.
+6. Watch the 103 s video → bootstrap, quote, pay, claim, refund, doctor, all real.
 
 ## Honest limits to state if asked
 
@@ -153,3 +158,76 @@ corridor in one command.
 - `cost_bps` is measured against the Reflector mid and includes the network fee; the fee is
   0.00001 XLM at the base fee, so on very small quotes it is a visible share of cost, which
   is exactly why it is in the number.
+- Gaian: `quote`/`order` need a KYC-verified user and this kit never submits KYC, so the
+  live payout leg has not been broadcast. The client, the signing, the deposit checks and
+  the state machine are covered offline and by `gaian selftest`; `parseQr` and
+  `exchange-rate` are the calls that run live. Say that plainly rather than implying a
+  live order.
+
+---
+
+# Stellar Payments with Fystack & Gaian — entry copy
+
+Same project, second track. CorridorKit's other half: the beneficiary gets paid in local
+currency, through Gaian, on the same Stellar rail the corridor prices.
+
+**Track:** Stellar Payments with Fystack & Gaian
+
+**Project name:** CorridorKit
+
+**One line:** A Stellar corridor toolkit that also drives Gaian's stablecoin → local-currency
+payout — quote, order, sign, verify, status — and checks the deposit before it signs it.
+
+**Short description** (≤300 chars):
+
+> CorridorKit prices a Stellar payment corridor in basis points and drives Gaian's
+> crypto → local-currency payout on the same rail: quote → order → sign → verify → status,
+> where the returned Stellar transaction is checked field by field (payer, deposit address,
+> amount, asset, memo, expiry) before the key is used.
+
+**Full description:**
+
+> **The gap.** A remittance is two legs, and most tooling only measures one. A corridor can
+> be priced to the basis point and still end where the money has to be picked up. Gaian's
+> v2 API closes that leg — a VietQR/PIX beneficiary is paid local currency from a
+> stablecoin deposit — and on Stellar it settles in USDC with `chainId` 148. With
+> `sourceAsset: XLM` the deposit becomes a path payment: the payer spends XLM, the exact
+> USDC arrives, no USDC balance required.
+>
+> **What was built.** `corridorkit/gaian.py` and `corridorkit gaian …`:
+>
+> - the signed-request recipe the gateway verifies (`apiKey + METHOD + path + query +
+>   canonicalBody + timestamp`, HMAC-SHA256, base64url with padding, no HTTP dependency
+>   beyond the standard library);
+> - `quote → order → verify → status` as typed calls, with quote expiry read from
+>   `expiresAt` and the terminal states (`completed`, `failed`, `cancelled`, `expired`)
+>   polled rather than assumed;
+> - **a deposit checked before signing.** Gaian returns the Stellar transaction; a client
+>   that signs whatever a server sends is a blind signer. `gaian pay` parses the XDR and
+>   refuses it unless the payer, the deposit address, the delivered amount, the asset, the
+>   `MEMO_TEXT` and the order's expiry all match the order. The memo matters most: every
+>   Stellar order pays into one shared address and only the memo says whose money it is.
+> - errors a script can branch on (`gaian_auth`, `gaian_kyc_required`, `gaian_conflict`,
+>   `gaian_not_found`, `gaian_rate_limited`) and a receipt for the settlement itself.
+>
+> **What a judge can run right now.** `corridorkit gaian selftest` runs the whole flow
+> offline — quote, order, deposit check, signing, verification, status — against replayed
+> payloads, in one command, with no key and no money. 43 offline tests cover the signature
+> vector (recomputed by hand from the published recipe), canonical bodies, every documented
+> error including a `200` carrying `success: false`, quote expiry, the polling deadline, and
+> the Stellar leg's refusals (wrong payer, destination, amount, asset, memo, expired order).
+>
+> **Where it stops, on purpose.** `quote` and `order` need a KYC-verified user; this kit
+> does not submit KYC, because the documents and the identity are the account holder's
+> decision, not a tool's. An unverified user gets `403 USER_NOT_ELIGIBLE`, surfaced as
+> `gaian_kyc_required`. The endpoints that need no identity — `parseQr` (the VietQR sample
+> Gaian publishes) and `exchange-rate` — are what `corridorkit gaian doctor` calls live.
+>
+> **Why it belongs to this track.** It is the payout leg of a Stellar payment flow, wired to
+> an existing, receipted corridor: the same account that prices 150 bps on the XLM → tBRL
+> corridor signs Gaian's USDC deposit. Fystack's MPC wallet is the natural signer for the
+> production version, where the key should not live in an environment variable; that is the
+> next step, not a claim.
+
+**Links:** repo, live demo and deck as above · `src/corridorkit/gaian.py` ·
+`corridorkit gaian selftest`

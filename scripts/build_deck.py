@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build docs/pitch-deck.html (10 slides, US Letter landscape, print-ready).
+"""Build docs/pitch-deck.html (11 slides, US Letter landscape, print-ready).
 
 The remote browser prints US Letter landscape (11 x 8.5 in) regardless of CSS
 @page size, so each slide is laid out at exactly that size inside a block
@@ -265,7 +265,7 @@ slide("""
 <h2>A tool judges can run, not a demo that only looks finished</h2>
 <div class="body">
   <div class="col">
-    <div class="card"><h3>Tests</h3><p><b>45 offline tests</b> — amount precision, predicates, the all-in bps arithmetic, oracle wire decoding against a captured payload, freshness rules, Horizon error mapping, transaction recovery, state guards — plus a <b>4-test testnet integration suite</b> that runs the whole corridor. CI: ruff + pytest on Python 3.12, green.</p></div>
+    <div class="card"><h3>Tests</h3><p><b>88 offline tests</b> — amount precision, predicates, the all-in bps arithmetic, oracle wire decoding against a captured payload, freshness rules, Horizon error mapping, transaction recovery, state guards, and the Gaian rail's HMAC vector, canonical bodies, error map and XDR deposit checks — plus a <b>4-test testnet integration suite</b> that runs the whole corridor. CI: ruff + pytest on Python 3.12, green.</p></div>
     <div class="card"><h3>Correctness under failure</h3><p>Transactions are signed once; a lost response is checked by hash before any resend, so a payment that landed is never sent twice. A failed transaction is never reported as landed — that bug was found by the integration suite and fixed.</p></div>
   </div>
   <div class="col">
@@ -296,7 +296,22 @@ slide("""
   </div>
 </div>""", 9)
 
-# 10 — roadmap / close
+# 10 — the payout rail (Fystack & Gaian track)
+slide("""
+<div class="eyebrow">The other half · Stellar Payments with Fystack &amp; Gaian</div>
+<h2>A corridor is half a remittance. Someone still has to be paid in their own currency.</h2>
+<div class="body">
+  <div class="col">
+    <div class="card"><h3>What was added</h3><p><span class="mono">corridorkit gaian</span> drives Gaian's v2 payout: <b>quote → order → verify → status</b>. On Stellar (<span class="mono">chainId 148</span>, USDC) with <span class="mono">sourceAsset: XLM</span> the deposit is a <b>path payment</b> — XLM leaves, exact USDC arrives, no USDC balance needed. The same rail the corridor already prices.</p></div>
+    <div class="card"><h3>The deposit is checked before it is signed</h3><p>Gaian sends the transaction; we parse it and refuse it unless payer, deposit address, amount, asset, <span class="mono">MEMO_TEXT</span> and expiry all match the order. Every Stellar order pays into one shared address — the memo is the only thing saying whose money it is.</p></div>
+  </div>
+  <div class="col">
+    <div class="card"><h3>What a judge can run now</h3><p><span class="mono">corridorkit gaian selftest</span> runs the whole flow offline — quote, order, deposit check, signing, verify, status — against replayed payloads, in one command, with no key and no money. <b>88 offline tests</b> in total (43 for this rail), CI green.</p></div>
+    <div class="note"><b>Where it stops, on purpose.</b> <span class="mono">quote</span>/<span class="mono">order</span> need a KYC-verified user and this kit does not submit KYC — the documents and the identity are the account holder's decision, not a tool's. An unverified user gets <span class="mono">403 USER_NOT_ELIGIBLE</span>, surfaced as <span class="mono">gaian_kyc_required</span>. <span class="mono">parseQr</span> and <span class="mono">exchange-rate</span> are what run live.</div>
+  </div>
+</div>""", 10)
+
+# 11 — roadmap / close
 slide("""
 <div class="eyebrow">What comes next</div>
 <h2>A corridor is a product decision about basis points. Make it testable before launch.</h2>
@@ -305,6 +320,7 @@ slide("""
     <div class="card">
       <div class="k">Roadmap</div>
       <ul style="margin-top:6pt;">
+        <li><b>Fystack MPC wallet</b> as the signer for the Gaian deposit, so the key stops living in an environment variable.</li>
         <li><b>Trustless Work escrow API</b> as a second escrow backend, for conditions beyond time.</li>
         <li><b>SEP-24 / SEP-31 adapter</b>, so a quote can run against a real anchor instead of a synthetic issuer.</li>
         <li><b>Multi-corridor runs</b>: bootstrap BRL, MXN and EUR at once and compare margin, depth and cost.</li>
@@ -328,7 +344,7 @@ slide("""
       <p style="margin-top:4pt;">Simsue Labs · Hyeokjun Jung<br><span class="mono" style="font-size:9.8pt;">simsue1234@gmail.com</span></p>
     </div>
   </div>
-</div>""", 10)
+</div>""", 11)
 
 html = f"""<!DOCTYPE html>
 <html lang="en">
