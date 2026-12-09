@@ -18,7 +18,8 @@ Registration **Nov 30 – Dec 7, 2026** · Build **12-08 ~ 12-20** · Judging 12
 | GitHub `simsue-labs` connected on Passport | user's phone | ✅ 12-07 19:03 KST |
 | Join the hackathon on Passport (+50 points) | user's phone | ✅ 12-07 19:03 KST |
 | Project built, tested, pushed, deployed, filmed | CorridorKit | ✅ `simsue-labs/corridorkit` |
-| Link the repo on Passport / submit | user's phone (passkey session) | ⬜ when submissions open (12-08), before 12-20 |
+| Pitch deck (10 slides, judge-facing) | CorridorKit | ✅ `docs/pitch-deck.pdf` (12-09) |
+| Link the repo on Passport / submit | user's phone (passkey session) | ✅ submitted 12-08 22:51 KST (Simsue · Build your Bridge) |
 
 ## Eligibility — done
 
@@ -46,9 +47,9 @@ reference implementation.
   codes (`quote_error`, `stale_price`, `network_error`) a script can branch on;
 - every component works alone — the oracle reader and the bps maths are usable without
   bootstrapping a corridor (two examples in the README);
-- it combines two ecosystem primitives in one tested flow: **Reflector SEP-40** for the
-  reference price and **claimable balances** for ledger-enforced settlement, on top of the
-  classic DEX and path payments;
+- it combines two Stellar primitives in one tested flow: the **Reflector SEP-40 oracle**
+  (an ecosystem project) for the reference price and **native claimable balances** for
+  ledger-enforced settlement, on top of the classic DEX and path payments;
 - the user is the **engineer at an anchor, wallet or aggregator** who needs a reproducible
   environment and an honest cost number before writing product code.
 
@@ -128,6 +129,7 @@ corridor in one command.
 **Links:**
 - Repo: https://github.com/simsue-labs/corridorkit
 - Live demo: https://simsue-labs.github.io/corridorkit/
+- Pitch deck (10 slides, PDF): https://simsue-labs.github.io/corridorkit/pitch-deck.pdf
 - Video (103 s): https://simsue-labs.github.io/corridorkit/demo.mp4
 - Contact: simsue1234@gmail.com
 

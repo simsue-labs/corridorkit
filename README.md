@@ -20,8 +20,24 @@ corridorkit doctor                   # score the corridor
 ```
 
 Live demo, receipts and video: **https://simsue-labs.github.io/corridorkit/**
+Pitch deck (PDF, 10 slides): **https://simsue-labs.github.io/corridorkit/pitch-deck.pdf**
 
 ---
+
+## Try it in three minutes
+
+1. Open **https://simsue-labs.github.io/corridorkit/** and press **Quote live on testnet** —
+   the page asks Horizon for the demo maker's offer and prints the live rate (no install).
+2. `docs/receipts.json` → 12 receipts with tx hash, ledger and explorer link. Follow one
+   hash (`7897d78f…c4570e`) → a real `path_payment_strict_send` on testnet.
+3. `python -m pip install -e . && PYTHONPATH=src python3 -m pytest -q` → 45 passed,
+   4 skipped (the network tests are opt-in). The testnet integration suite is
+   `CORRIDORKIT_TESTNET=1 PYTHONPATH=src python3 -m pytest -q tests/test_testnet_integration.py`.
+
+Common snags: `quote_error` means no path — the testnet maker's offer was taken; run
+`corridorkit bootstrap --peg BRL` again. `stale_price` means the Reflector feed you read is
+older than 900 s; re-running the command re-reads it. A `state.json` error means the file
+belongs to a different corridor: `bootstrap --force` starts a new one.
 
 ## Why this exists
 
@@ -174,8 +190,13 @@ The full hash list, ledger numbers and amounts are in
   FX `CCSSOHTB…V4W` and CEX/DEX `CCYOZJCO…N63`; mainnet equivalents are in
   `corridorkit/config.py`.
 
-Two ecosystem tools are used together (Reflector + claimable-balance escrow), which is
-the combination this hackathon's Open / Builder Tools track rewards.
+**One ecosystem project, used where it matters.** Reflector is the ecosystem project this
+kit builds on: every maker price and every quote is measured against its SEP-40 mid. The
+escrow is a *native* Stellar primitive (claimable balances with time predicates), not one
+of the hackathon's listed ecosystem projects, so we make no claim to the bonus for
+combining two of them. Bolting on a second project the SDK does not rely on would grow
+the demo, not the tool; [Trustless Work as a second escrow backend](docs/pitch-deck.html)
+is on the roadmap, where it can be done properly.
 
 ## CLI
 
