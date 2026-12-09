@@ -98,7 +98,7 @@ def slide(inner, n):
 <div class="content">
 {inner}
 </div>
-<div class="foot"><span>CorridorKit · Simsue Labs</span><span>Build Your Bridge: Hackathon · Open / Builder Tools · {n}/10</span></div>
+<div class="foot"><span>CorridorKit · Simsue Labs</span><span>Build Your Bridge: Hackathon · Open / Builder Tools · {n}/11</span></div>
 </section>""")
 
 
