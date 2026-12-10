@@ -1,0 +1,14 @@
+{
+  "checkedAt": "2026-12-10T11:06Z",
+  "endpoint": "GET https://api.gaian.network/api/v2/exchange-rate?country=<CC>&settlementCurrency=USDC",
+  "client": "corridorkit.gaian.GaianClient (X-Gaian-Key / X-Gaian-Timestamp / X-Gaian-Signature)",
+  "settlementCurrency": "USDC",
+  "responses": [
+    {"queried_country": "VN", "data": {"country": "VN", "fiatCurrency": "VND", "settlementCurrency": "USDC", "routeId": 4, "exchangeRate": "25625.0000", "capturedAt": "2026-12-10T11:05:00.493Z"}},
+    {"queried_country": "PH", "data": {"country": "PH", "fiatCurrency": "PHP", "settlementCurrency": "USDC", "routeId": 7, "exchangeRate": "63.6436", "capturedAt": "2026-12-10T11:05:00.569Z"}},
+    {"queried_country": "BR", "data": {"country": "BR", "fiatCurrency": "BRL", "settlementCurrency": "USDC", "routeId": 5, "exchangeRate": "5.6494", "capturedAt": "2026-12-10T11:03:00.611Z"}},
+    {"queried_country": "ID", "data": {"country": "ID", "fiatCurrency": "IDR", "settlementCurrency": "USDC", "routeId": 5, "exchangeRate": "18285.0790", "capturedAt": "2026-12-10T11:03:00.611Z"}},
+    {"queried_country": "TH", "data": {"country": "TH", "fiatCurrency": "THB", "settlementCurrency": "USDC", "routeId": 5, "exchangeRate": "32.5627", "capturedAt": "2026-12-10T11:06:00.642Z"}}
+  ],
+  "sandbox_note": "sandbox.gaian.network answers the same path with 500 for every country as of 2026-12-10; api.gaian.network works."
+}

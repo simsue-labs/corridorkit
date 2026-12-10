@@ -22,7 +22,8 @@ Registration **Nov 30 – Dec 7, 2026** · Build **12-08 ~ 12-20** · Judging 12
 | Link the repo on Passport / submit | user's phone (passkey session) | ✅ submitted 12-08 22:51 KST (Simsue · Build your Bridge) |
 | Gaian payout rail (`gaian.py`, CLI, selftest) | CorridorKit | ✅ built + 43 offline tests (12-09) |
 | Fystack & Gaian track entry | CorridorKit | ⏳ copy ready below; submit when the phone session is open |
-| Gaian API key (sandbox) | user's phone → env | ⏳ account created on 12-09; key not yet in the workspace |
+| Gaian API key | CorridorKit | ✅ partner key `corridorkit-cli` created 12-10 20:04 KST in `client-admin.gaian.network`; key/secret live in the operator's vault, never in the repo |
+| Gaian **live** rate check | CorridorKit | ✅ 12-10 20:05 KST — `GET /api/v2/exchange-rate` returned rates for VN/PH/BR/ID/TH (`docs/gaian-live.md`) |
 
 ## Eligibility — done
 
@@ -145,6 +146,8 @@ corridor in one command.
 4. `PYTHONPATH=src python3 -m pytest -q` → 88 passed, 8 skipped (network tests are opt-in).
 5. `PYTHONPATH=src python3 -m corridorkit.cli gaian selftest` → the Gaian payout flow
    (quote → order → deposit check → sign → verify → status) runs offline in one command.
+   With a partner key: `GAIAN_ENVIRONMENT=production corridorkit gaian rates --country VN --json`
+   → a live Gaian rate (VND/USDC, `routeId` 4). Recorded run: `docs/gaian-live.md`.
 6. Watch the 103 s video → bootstrap, quote, pay, claim, refund, doctor, all real.
 
 ## Honest limits to state if asked
